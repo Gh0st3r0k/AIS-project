@@ -1,0 +1,3 @@
+Approved brief Policies sketch. Shared 232px rail, Lucide shield, breadcrumb, two counters and registry. Light white/#F5F5F3, dark #1D1D1D/#272727, orange #FF652F. Use same tokens for hotel, editor, reviews, requests, audit timeline, simulator and controls.
+
+web/style.css uses rail/background/foreground/line tokens, green #08794d/#36d399, amber #826400/#ffe400, red #af2027/#ff8c90 and orange text #b73b13/#ff7648. Screenshot review at 1200x820 confirmed registry alignment, two panels and legible rows in EN light and RU dark. Narrow screen stacks controls. Login remains stock Keycloak and full mobile review is pending.

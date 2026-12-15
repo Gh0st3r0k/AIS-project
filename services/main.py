@@ -1,0 +1,758 @@
+import os, json, time, uuid, secrets, hashlib
+from typing import Literal
+import httpx, jwt
+from fastapi import FastAPI, Depends, HTTPException, Header
+from fastapi.security import HTTPBearer, APIKeyHeader
+from fastapi.responses import HTMLResponse
+from fastapi.openapi.docs import get_swagger_ui_html
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import create_engine, text
+from seed import modules, roles, records, rules, bootstrap
+
+env = os.environ
+env["no_proxy"] = "localhost,127.0.0.1,keycloak"
+service = env["SERVICE"]
+prefix = "/api/" + service
+realm = "/auth/realms/ais"
+iam = "http://keycloak:8080" + realm + "/protocol/openid-connect/"
+jwks = jwt.PyJWKClient(iam + "certs", timeout=4)
+client = httpx.Client(timeout=7, trust_env=False)
+
+
+class Error(BaseModel):
+    detail: str
+
+
+app = FastAPI(
+    title="AIS " + service,
+    version="1.0.0",
+    openapi_url=None,
+    responses={n: {"model": Error} for n in (401, 403, 404, 409, 503)},
+)
+if env.get("DOCS") == "true":
+    if service == "pap-service":
+
+        @app.get("/developer/", include_in_schema=False, response_class=HTMLResponse)
+        def docs_index():
+            names = {
+                "hotel-api": "Hotel operations",
+                "pap-service": "Policy lifecycle and requests",
+                "authorization-service": "AuthZEN orchestration",
+                "pip-service": "Trusted attributes",
+                "audit-service": "Evidence",
+            }
+            return (
+                "<title>AIS developer</title><h1>AIS API 1.0.0</h1><p>Authorize with the matching short-lived app bearer. Internal routes are network-only.</p>"
+                + "".join(
+                    f'<p><a href="/developer/{k}/docs">{k}</a> — {v}</p>'
+                    for k, v in names.items()
+                )
+            )
+
+    path = "/developer/" + service
+
+    @app.get(path + "/schema", include_in_schema=False)
+    def schema():
+        return app.openapi()
+
+    @app.get(path + "/docs", include_in_schema=False)
+    def docs():
+        return get_swagger_ui_html(
+            openapi_url=path + "/schema",
+            title=service,
+            swagger_js_url="/developer/swagger-ui-bundle.js",
+            swagger_css_url="/developer/swagger-ui.css",
+            swagger_favicon_url="data:,",
+        )
+
+
+def require(ok, code=403, detail="denied"):
+    if not ok:
+        raise HTTPException(code, detail)
+
+
+def remote(target, path, key="", data=None, token=""):
+    headers = {}
+    if key:
+        headers["X-Service"] = env[key]
+    if token:
+        headers["X-Session"] = token
+    try:
+        url = "http://" + target + (":8000" if ":" not in target else "") + path
+        response = client.request(
+            "POST" if data is not None else "GET", url, json=data, headers=headers
+        )
+        response.raise_for_status()
+        return response.json()
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(503, "unavailable") from None
+
+
+internal = APIKeyHeader(name="X-Service", auto_error=False)
+
+
+def scope(key):
+    def verify(value=Depends(internal)):
+        require(secrets.compare_digest(value or "", env[key]), 401, "unauthorized")
+
+    return Depends(verify)
+
+
+def identity(token, audience):
+    try:
+        claims = jwt.decode(
+            token,
+            jwks.get_signing_key_from_jwt(token).key,
+            algorithms=["RS256"],
+            audience=audience,
+            issuer=env["ORIGIN"] + realm,
+            options={"require": ["exp", "sub"]},
+        )
+        require(claims["azp"] == audience, 401, "unauthorized")
+        info = client.get(
+            iam + "userinfo", headers={"Authorization": "Bearer " + token}
+        )
+        require(info.status_code < 500, 503, "unavailable")
+        require(
+            info.status_code == 200 and info.json()["sub"] == claims["sub"],
+            401,
+            "unauthorized",
+        )
+        groups = info.json()["current_roles"]
+        require(isinstance(groups, list), 401, "unauthorized")
+        return claims["preferred_username"], groups
+    except (httpx.HTTPError, jwt.PyJWKClientConnectionError):
+        raise HTTPException(503, "unavailable")
+    except (KeyError, jwt.PyJWTError, ValueError):
+        raise HTTPException(401, "unauthorized")
+
+
+if "DATABASE_URL" in env:
+    db = create_engine(env["DATABASE_URL"], pool_pre_ping=True, hide_parameters=True)
+    with db.begin() as conn:
+        conn.execute(
+            text(
+                "CREATE TABLE IF NOT EXISTS documents (id text primary key, body jsonb not null)"
+            )
+        )
+
+    def save(conn, key, body, initial=False):
+        suffix = "nothing" if initial else "update set body=excluded.body"
+        conn.execute(
+            text(
+                "insert into documents values (:k,cast(:v as jsonb)) on conflict(id) do "
+                + suffix
+            ),
+            dict(k=key, v=json.dumps(body)),
+        )
+
+    def load(key, conn=None):
+        if conn is None:
+            with db.begin() as c:
+                return load(key, c)
+        row = conn.execute(
+            text("select body from documents where id=:k for update"), dict(k=key)
+        ).scalar()
+        require(row is not None, 404, "missing")
+        return row
+
+
+class Model(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Status(Model):
+    ok: bool = True
+
+
+@app.get("/health", operation_id="health_" + service, tags=["Public readiness"])
+def health() -> Status:
+    """Check process and owned storage connectivity."""
+    if "DATABASE_URL" in env:
+        with db.connect() as c:
+            c.execute(text("select 1"))
+    return Status()
+
+
+class Entity(Model):
+    type: str
+    id: str = Field(min_length=1, max_length=64)
+
+
+class Action(Model):
+    name: str
+
+
+class Evaluation(Model):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "subject": {"type": "user", "id": "reception"},
+                    "resource": {"type": "booking", "id": "101"},
+                    "action": {"name": "read"},
+                    "context": {"at": 1700000000},
+                }
+            ]
+        }
+    )
+    subject: Entity
+    resource: Entity
+    action: Action
+    context: dict = Field(default_factory=dict)
+
+
+class Decision(Model):
+    decision: bool
+    context: dict
+
+
+class Event(Model):
+    id: str
+    user: str
+    app: str
+    resource: str
+    action: str
+    result: str
+    stages: list[dict]
+    timestamp: float
+    evidence: dict
+
+
+class Outcome(Model):
+    id: str
+    outcome: Literal["completed", "blocked", "conflict"]
+
+
+if service == "audit-service":
+
+    def append(key, value):
+        with db.begin() as c:
+            c.execute(
+                text("insert into documents values (:k,cast(:v as jsonb))"),
+                dict(k=key, v=json.dumps(value)),
+            )
+        return Status()
+
+    @app.post("/decision", dependencies=[scope("AUDIT")], tags=["Internal audit"])
+    def record(event: Event) -> Status:
+        """Append a minimized evaluation before enforcement."""
+        data = event.model_dump()
+        data["stages"].append(dict(name="audit", at=time.time()))
+        return append(event.id, data)
+
+    @app.post("/outcome", dependencies=[scope("AUDIT")], tags=["Internal audit"])
+    def outcome(value: Outcome) -> Status:
+        """Append correlated PEP outcome once."""
+        return append("end-" + value.id, dict(outcome=value.outcome, at=time.time()))
+
+    @app.get("/history", dependencies=[scope("HISTORY")], tags=["Internal audit"])
+    def history() -> list[dict]:
+        """Return latest 100 decisions and known operation results to PAP."""
+        with db.connect() as c:
+            return [
+                dict(a, end=b)
+                for a, b in c.execute(
+                    text("""select a.body,b.body from documents a
+              left join documents b on b.id='end-'||a.id where a.id not like 'end-%'
+              order by (a.body->>'timestamp')::float desc limit 100""")
+                )
+            ]
+
+
+if service == "pip-service":
+
+    @app.post("/attributes", dependencies=[scope("PIP")], tags=["Trusted context"])
+    def attributes(q: Evaluation, x_session: str = Header()) -> dict:
+        """Revalidate the session and obtain current domain facts."""
+        user, groups = identity(
+            x_session, "admin" if q.resource.type == "control" else "hotel"
+        )
+        require(user == q.subject.id)
+        facts = (
+            {}
+            if q.resource.type == "control"
+            else remote("hotel-api", "/facts", "FACTS", q.model_dump())
+        )
+        return dict(
+            user=user,
+            roles=groups,
+            now=time.time(),
+            resource=q.resource.type,
+            id=q.resource.id,
+            action=q.action.name,
+            **facts,
+        )
+
+
+if service == "authorization-service":
+
+    @app.post("/access/v1/evaluation", tags=["AuthZEN 1.0"])
+    def evaluate(
+        q: Evaluation, x_session: str = Header(), key=Depends(internal)
+    ) -> Decision:
+        """Evaluate one registered PEP operation. A valid deny returns HTTP 200."""
+        control = q.resource.type == "control"
+        require(
+            secrets.compare_digest(key or "", env["PAP" if control else "HOTEL"]), 401
+        )
+        require(
+            q.subject.type == "user"
+            and (
+                control
+                or (q.resource.type in modules and q.action.name in ["read", "update"])
+            ),
+            422,
+            "invalid",
+        )
+        require(isinstance(q.context.get("at"), (int, float)), 422, "invalid")
+        did = str(uuid.uuid4())
+        stages = [
+            dict(name="pep", at=q.context["at"]),
+            dict(name="authzen", at=time.time()),
+        ]
+        evidence = {}
+        result = "error"
+        try:
+            for name in ["pip", "pap", "opa"]:
+                start = time.time()
+                if name == "pip":
+                    facts = remote(
+                        "pip-service", "/attributes", "PIP", q.model_dump(), x_session
+                    )
+                    evidence.update(
+                        {
+                            k: v
+                            for k, v in facts.items()
+                            if k in ["shift", "revision", "now"]
+                        }
+                    )
+                elif name == "pap":
+                    snapshot = remote("pap-service", "/snapshot", "SNAPSHOT")
+                    evidence.update(version=snapshot["version"], hash=snapshot["hash"])
+                else:
+                    answer = remote(
+                        "pdp-opa:8181",
+                        "/v1/data/ais/result",
+                        data={"input": dict(**facts, **snapshot)},
+                    )["result"]
+                    require(type(answer["decision"]) is bool, 503)
+                    evidence.update(reason=answer["reason"], matched=answer["matched"])
+                    result = "permit" if answer["decision"] else "deny"
+                stages.append(
+                    dict(name=name, at=start, ms=round(1000 * (time.time() - start), 1))
+                )
+        except (HTTPException, KeyError, ValueError):
+            stages.append(dict(name=name, failed=True, at=start))
+        event = Event(
+            id=did,
+            user=q.subject.id,
+            app="admin" if control else "hotel",
+            resource=q.resource.type + "/" + q.resource.id,
+            action=q.action.name,
+            result=result,
+            stages=stages,
+            evidence=evidence,
+            timestamp=time.time(),
+        )
+        remote("audit-service", "/decision", "AUDIT", event.model_dump())
+        require(result != "error", 503, "unavailable")
+        return Decision(
+            decision=result == "permit",
+            context={"id": did, "revision": evidence.get("revision")},
+        )
+
+    @app.post("/finish", tags=["Internal PEP"])
+    def finish(value: Outcome, key=Depends(internal)) -> Status:
+        """Forward a trusted PEP completion signal."""
+        require(key in [env["HOTEL"], env["PAP"]], 401)
+        remote("audit-service", "/outcome", "AUDIT", value.model_dump())
+        return Status()
+
+
+if service in ("hotel-api", "pap-service"):
+    hotel = service == "hotel-api"
+    credential = "HOTEL" if hotel else "PAP"
+
+    def session(auth=Depends(HTTPBearer(auto_error=False))):
+        require(auth, 401, "unauthorized")
+        return identity(auth.credentials, "hotel" if hotel else "admin")[
+            0
+        ], auth.credentials
+
+    class SessionInfo(Model):
+        demo: bool
+        roles: list[str]
+
+    @app.get(prefix + "/session", tags=["Session"])
+    def session_info(auth=Depends(HTTPBearer(auto_error=False))) -> SessionInfo:
+        """Return live application roles and the deployment mode for the authenticated subject."""
+        require(auth, 401, "unauthorized")
+        _, groups = identity(auth.credentials, "hotel" if hotel else "admin")
+        return SessionInfo(
+            demo=env["DEMO"] == "true", roles=[r for r in groups if r in roles]
+        )
+
+    def finish(did, outcome="completed"):
+        try:
+            remote(
+                "authorization-service",
+                "/finish",
+                credential,
+                dict(id=did, outcome=outcome),
+            )
+        except HTTPException:
+            print("AUDIT OUTCOME MISSING", did, flush=True)
+
+    def check(actor, action, resource="control", key="registry", filtering=False):
+        user, token = actor
+        payload = dict(
+            subject=dict(type="user", id=user),
+            resource=dict(type=resource, id=key),
+            action=dict(name=action),
+            context=dict(at=time.time()),
+        )
+        answer = remote(
+            "authorization-service", "/access/v1/evaluation", credential, payload, token
+        )
+        meta = answer["context"]
+        if answer["decision"] is True:
+            return meta
+        finish(meta["id"], "blocked")
+        if not filtering:
+            raise HTTPException(403, meta["id"])
+
+
+if service == "hotel-api":
+    with db.begin() as c:
+        save(c, "hotel", dict(rows=records, off=["reception2"], revision=1), True)
+
+    @app.post("/facts", dependencies=[scope("FACTS")], tags=["Internal PIP"])
+    def facts(q: Evaluation) -> dict:
+        """Read assignment, shift and optimistic concurrency stamp."""
+        state = load("hotel")
+        row = state["rows"][q.resource.type + q.resource.id]
+        return dict(
+            owner=row["owner"],
+            shift=q.subject.id not in state["off"],
+            revision=state["revision"],
+        )
+
+    class Row(Model):
+        resource: str
+        id: str
+        owner: str
+        status: str
+        revision: int
+
+    @app.get(prefix + "/records/{module}", tags=["Hotel"])
+    def listing(module: str, actor=Depends(session)) -> list[Row]:
+        """List only individually permitted records in the bounded fixture."""
+        require(module in modules, 404, "missing")
+        state = load("hotel")
+        visible = []
+        for row in state["rows"].values():
+            if row["resource"] == module:
+                m = check(actor, "read", module, row["id"], True)
+                if m:
+                    require(m["revision"] == state["revision"], 409, "conflict")
+                    visible.append(row)
+                    finish(m["id"])
+        return visible
+
+    @app.get(prefix + "/records/{module}/{key}", tags=["Hotel"])
+    def detail(module: str, key: str, actor=Depends(session)) -> Row:
+        """Read one authorized record."""
+        require(module in modules and key in ["101", "102"], 404, "missing")
+        m = check(actor, "read", module, key)
+        state = load("hotel")
+        require(m["revision"] == state["revision"], 409, "conflict")
+        finish(m["id"])
+        return state["rows"][module + key]
+
+    states = dict(
+        booking=["reserved", "arrived", "departed"],
+        room=["available", "occupied"],
+        invoice=["unpaid", "paid"],
+        incident=["open", "done"],
+        cleaning=["open", "done"],
+    )
+
+    class Change(Model):
+        status: str
+        revision: int
+
+    @app.put(prefix + "/records/{module}/{key}", tags=["Hotel"])
+    def update(module: str, key: str, value: Change, actor=Depends(session)) -> Status:
+        """Apply a validated status change if authorization context is unchanged."""
+        require(module in states and key in ["101", "102"], 404, "missing")
+        require(value.status in states[module], 422, "invalid")
+        m = check(actor, "update", module, key)
+        with db.begin() as c:
+            state = load("hotel", c)
+            row = state["rows"][module + key]
+            if m["revision"] != state["revision"] or row["revision"] != value.revision:
+                finish(m["id"], "conflict")
+                raise HTTPException(409, "conflict")
+            row.update(status=value.status, revision=row["revision"] + 1)
+            if module == "booking":
+                state["rows"]["stay" + key].update(
+                    status=value.status, revision=row["revision"]
+                )
+            state["revision"] += 1
+            save(c, "hotel", state)
+        finish(m["id"])
+        return Status()
+
+    def shift(active: bool) -> Status:
+        """Set the synthetic receptionist shift in demo deployments."""
+        require(env["DEMO"] == "true", 404)
+        with db.begin() as c:
+            state = load("hotel", c)
+            state.update(
+                off=["reception2"] if active else ["reception2", "reception"],
+                revision=state["revision"] + 1,
+            )
+            save(c, "hotel", state)
+        return Status()
+
+    if env["DEMO"] == "true":
+        app.post(
+            "/shift/{active}", dependencies=[scope("SHIFT")], tags=["Internal shift"]
+        )(shift)
+
+if service == "pap-service":
+    with db.begin() as c:
+        save(
+            c,
+            "registry",
+            dict(
+                active=1,
+                versions=[
+                    dict(rules=rules, author="seed", status="active", at=time.time())
+                ],
+                grants=[],
+                reviews=[],
+            ),
+            True,
+        )
+
+    @app.get("/snapshot", dependencies=[scope("SNAPSHOT")], tags=["Internal policy"])
+    def snapshot() -> dict:
+        """Read a single committed version with current scoped grants."""
+        data = load("registry")
+        selected = data["versions"][data["active"] - 1]["rules"] + bootstrap
+        return dict(
+            version=data["active"],
+            rules=selected,
+            hash=hashlib.sha256(
+                json.dumps(selected, sort_keys=True).encode()
+            ).hexdigest(),
+            grants=[
+                {k: v for k, v in g.items() if k != "reason"} for g in data["grants"]
+            ],
+        )
+
+    @app.get(prefix + "/registry", tags=["Policy"])
+    def registry(actor=Depends(session)) -> dict:
+        """Inspect policy history, requests and reviews."""
+        m = check(actor, "registry")
+        data = load("registry")
+        finish(m["id"])
+        return data
+
+    @app.get(prefix + "/events", tags=["Audit"])
+    def events(actor=Depends(session)) -> list[dict]:
+        """Inspect most recent decisions with evidence and outcomes."""
+        m = check(actor, "events")
+        data = remote("audit-service", "/history", "HISTORY")
+        finish(m["id"])
+        return data
+
+    @app.get(prefix + "/workflow", tags=["Requests"])
+    def own(actor=Depends(session)) -> list[dict]:
+        """Read the current applicant's requests."""
+        m = check(actor, "own")
+        data = [g for g in load("registry")["grants"] if g["user"] == actor[0]]
+        finish(m["id"])
+        return data
+
+    if env["DEMO"] == "true":
+
+        @app.post(prefix + "/demo/{active}", tags=["Demo"])
+        def demo(active: bool, actor=Depends(session)) -> Status:
+            """Change reception shift as a dedicated demo operator."""
+            m = check(actor, "demo")
+            remote("hotel-api", "/shift/" + str(active), "SHIFT", {})
+            finish(m["id"])
+            return Status()
+
+    class Rule(Model):
+        role: Literal[
+            "guest", "reception", "finance", "housekeeping", "maintenance", "manager"
+        ]
+        resource: Literal["booking", "stay", "invoice", "incident", "room", "cleaning"]
+        action: Literal["read", "update"]
+        effect: Literal["permit", "deny"]
+        condition: Literal["always", "shift", "assigned"]
+
+    class Workflow(Model):
+        action: Literal[
+            "request",
+            "approve",
+            "reject",
+            "revoke",
+            "draft",
+            "submit",
+            "publish",
+            "rollback",
+            "review",
+            "simulate",
+        ]
+        kind: Literal["policy", "grant"] = "policy"
+        number: int = Field(default=1, ge=1)
+        rule: Rule | None = None
+        reason: str = Field(default="", max_length=200)
+        seconds: int = Field(default=60, ge=10, le=3600)
+        id: Literal["101", "102"] = "101"
+        shift: bool = True
+        assigned: bool = True
+
+    @app.post(prefix + "/workflow", tags=["Administration"])
+    def workflow(w: Workflow, actor=Depends(session)) -> dict:
+        """Submit a lifecycle transition. Numbers are one-based immutable history positions."""
+        user = actor[0]
+        action = w.action
+        m = check(actor, action, key=w.kind + "-" + str(w.number))
+        result = {}
+        with db.begin() as c:
+            data = load("registry", c)
+            versions = data["versions"]
+            grants = data["grants"]
+            current = versions[data["active"] - 1]
+            now = time.time()
+            if action == "request":
+                require(w.rule and w.reason.strip(), 422, "invalid")
+                grants.append(
+                    dict(
+                        user=user,
+                        id=w.id,
+                        resource=w.rule.resource,
+                        action=w.rule.action,
+                        reason=w.reason,
+                        start=now,
+                        end=now + w.seconds,
+                        status="pending",
+                    )
+                )
+            elif action == "draft":
+                require(w.rule, 422, "invalid")
+                rule = dict(**w.rule.model_dump(), key="v" + str(len(versions) + 1))
+                versions.append(
+                    dict(
+                        author=user,
+                        at=now,
+                        status="draft",
+                        rules=current["rules"] + [rule],
+                        base=data["active"],
+                    )
+                )
+            elif action == "review":
+                require(w.reason.strip(), 422, "invalid")
+                data["reviews"].append(
+                    dict(at=now, user=user, reason=w.reason, version=data["active"])
+                )
+            elif w.kind == "grant":
+                require(w.number <= len(grants), 404, "missing")
+                g = grants[w.number - 1]
+                require(g["user"] != user)
+                require(
+                    (
+                        action in ["approve", "reject"]
+                        and g["status"] == "pending"
+                        and now < g["end"]
+                    )
+                    or (action == "revoke" and g["status"] == "approved"),
+                    409,
+                    "conflict",
+                )
+                g.update(
+                    status={
+                        "approve": "approved",
+                        "reject": "rejected",
+                        "revoke": "revoked",
+                    }[action],
+                    approver=user,
+                )
+            else:
+                require(w.number <= len(versions), 404, "missing")
+                v = versions[w.number - 1]
+                if action == "simulate":
+                    require(w.rule, 422, "invalid")
+                    facts = dict(
+                        roles=[w.rule.role],
+                        resource=w.rule.resource,
+                        action=w.rule.action,
+                        shift=w.shift,
+                        user="test",
+                        owner="test" if w.assigned else "other",
+                        rules=v["rules"],
+                        grants=[],
+                    )
+                    result = remote(
+                        "pdp-opa:8181", "/v1/data/ais/result", data={"input": facts}
+                    )["result"]
+                elif action in ["approve", "reject"]:
+                    require(user != v["author"])
+                    require(v["status"] == "pending", 409, "conflict")
+                    v.update(
+                        status="approved" if action == "approve" else "rejected",
+                        approver=user,
+                    )
+                elif action == "submit":
+                    require(
+                        v["status"] == "draft" and user == v["author"], 409, "conflict"
+                    )
+                    # Regression checks against the actual candidate, independent of user input.
+                    for test_role, expected in [("guest", True), ("auditor", False)]:
+                        probe = dict(
+                            roles=[test_role],
+                            resource="stay",
+                            action="read",
+                            user="test",
+                            owner="test",
+                            shift=True,
+                            rules=v["rules"],
+                            grants=[],
+                        )
+                        check_result = remote(
+                            "pdp-opa:8181", "/v1/data/ais/result", data={"input": probe}
+                        )
+                        require(
+                            check_result.get("result", {}).get("decision") is expected,
+                            409,
+                            "conflict",
+                        )
+                    v.update(status="pending", tested=now)
+                elif action in ["publish", "rollback"]:
+                    require(
+                        (
+                            action == "publish"
+                            and v["status"] == "approved"
+                            and v["base"] == data["active"]
+                        )
+                        or (action == "rollback" and v["status"] == "archived"),
+                        409,
+                        "conflict",
+                    )
+                    current["status"] = "archived"
+                    if action == "rollback":
+                        v = dict(rules=v["rules"], author=user, source=w.number)
+                        versions.append(v)
+                    v.update(status="active", at=now)
+                    data["active"] = len(versions) if action == "rollback" else w.number
+                else:
+                    raise HTTPException(409, "conflict")
+            save(c, "registry", data)
+        finish(m["id"])
+        return result

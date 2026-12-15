@@ -1,0 +1,32 @@
+0 passed on Linux: file AIS_DA.qea, Python sqlite3 immutable read-only inventory, pdftotext and pdftoppm page 36 inspected. H1-H4 S1-S4 and stages 1–5 untested.
+1 Linux docker compose build/up (cloud CA secret), python tests/browser.py passed. Inspected English light and Russian dark registry, 1200x820. Missing migration tooling and full navigation.
+2 Linux python tests/scenarios.py passed on demo instance including 401, guest IDOR, SSO switching, 503 unchanged revision under stopped audit and OPA, context deny, grant activation/revoke, publication, rollback and correlated blocked trace. docker compose run --rm --no-deps pdp-opa test /rules passed 6/6.
+
+## HTTP route inventory
+
+Run sh tests/coverage.sh in a running Compose project. Imports the application per mode, compares APIRoute methods and paths to OpenAPI, checks IDs, metadata, success schema, security and common errors. Fails on unknown mounts. Excludes schema, Swagger viewer and developer index only. No custom HEAD or OPTIONS.
+
+| Service | DEMO=false | DEMO=true |
+|---|---|---|
+| hotel-api | 6/6 100% | 7/7 100% |
+| pap-service | 7/7 100% | 8/8 100% |
+| pip-service | 2/2 100% | 2/2 100% |
+| audit-service | 4/4 100% | 4/4 100% |
+| authorization-service | 3/3 100% | 3/3 100% |
+| Total | 22/22 100% | 24/24 100% |
+
+Counts measure route inclusion only. More specific response models, scope descriptions and per-operation examples outstanding.
+
+## Stage 3 and 4 partial verification
+
+On Linux with DEMO=true DOCS=true, Python 3.12, Playwright and /usr/bin/chromium:
+
+- python -m pytest -q tests/test_hotel.py passed 7/7 including H1 room, booking and assigned cleaning, H2 invoice and H3 incident mutations, stale revisions, H4 session logout invalidation, Slovak theme persistence and narrow editor viewport. One dependency deprecation warning.
+- python tests/scenarios.py passed H4 ownership and S1/S2/S4 integration plus S3 review note. This test interrupts OPA and audit and appends synthetic history. Only use disposable data. Expiry initially tested in Rego and then with live services below.
+- python tests/swagger.py with openapi-spec-validator passed five live schemas and Swagger pages plus authenticated PAP Try it out. Inventory details above.
+- Missing acceptance evidence: role change during live session, forced refresh, protected deep links, complete workflow screenshots, complete locale and accessibility assertions, full S3 review and S4 reports, Windows.
+
+Final Linux checkpoint rerun after credential separation: docker compose config --quiet and docker compose -f compose.yaml -f compose.ca.yaml up --build -d succeeded. All 11 services running, all seven configured health checks healthy. Previous policy version 3 survived recreation. Rego 6/6 and both inventories unchanged. tests/scenarios.py additionally proved manager cannot control demo shift and approved 12-second grant expires on next read. tests/swagger.py validated all five enabled schemas, rendered operations and executed authenticated registry read again. Source documents unchanged.
+
+For browser tests install Python Playwright, pytest and openapi-spec-validator and supply Chromium at /usr/bin/chromium. Run from repository root with .env present. This cloud uses PYTHONPATH=/tmp/oas for the additional test dependencies. Do not retain tokens or browser recordings.
+Final python -m pytest -q tests passed 8/8 (seven browser checks and dictionary completeness for declared keys and literal calls), one pytest plugin deprecation warning.

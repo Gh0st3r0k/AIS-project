@@ -1,0 +1,17 @@
+# Runnable checkpoint
+
+Branch feature/dynamic-authorization-prototype, base 680c104. Local changes only. EA, PDF, LICENSE and brief untouched.
+Stage 0 complete. Stage 1 partial. Stage 2 vertical slice verified. Stages 3–5 partial, see PLAN and TESTS.
+Linux cloud project ais-live uses ignored .env with DEMO=true DOCS=true and BUILD_CA_FILE set. Earlier stopped test project ais-project retained. Never reuse that older realm (missing live role mapping). No credentials in tracked files.
+Start from repository root with docker compose -f compose.yaml -f compose.ca.yaml up --build -d in this cloud or docker compose up --build -d without a TLS inspection proxy. Restart gateway after upstream recreation if Nginx retains old addresses. Use localhost:8080/admin/ and /hotel/. See README and docs/DEMO.md.
+Confirmed registry and hotel logins, SSO switching and logout, status mutations, guest filtering, outage denial, protected shift, temporary grants, lifecycle, timeline, OpenAPI inventory and Try it out. See TESTS for exact versions and gaps.
+Implementation limits:
+- One shared FastAPI image with conditional service routes. SQLAlchemy JSONB documents and idempotent initialization, no Alembic migration revisions. Single shared bridge. PEP and PAP state changes can race. Limited outcome recovery.
+- Fixed two rows per module, no creation, guest directory, assignment editing, dashboard or full department data. No explicit role activation or delegation. Entry and navigation need role-aware denial handling.
+- Editor appends one rule per draft. No in-place editing, dates, comparison or expected-result suite beyond two submit probes. Review is a note only, no IAM directory, base rights, scoped remediation or findings. Trace covers enforcement, not a simulator timeline. No deployable completeness claim.
+- Login uses stock Keycloak theme. EN/SK/RU dictionaries and themes present but not exhaustive. Developer schemas cover routes, contract detail unfinished.
+Next:
+1. Extend hotel data, PIP facts and typed mutations with tests/test_hotel.py. Preserve ownership and bounded per-row checks.
+2. Finish S1 builder, S3 review and S4 evidence workflows against PDF pages 13–14. Add scoped IAM read access and policy history links.
+3. Complete typed API examples, localized UX, readiness, tests and screenshots. Rerun tests/coverage.sh and tests/scenarios.py only on disposable demo data (stops OPA/audit).
+Checkpoint verification: pytest 8/8, Rego 6/6, live scenarios including expiry and Swagger passed. Inventory 22/22 off and 24/24 on. See TESTS for gaps. Identify checkpoint via git log -1.

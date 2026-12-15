@@ -1,0 +1,1 @@
+Read STATE then PLAN. REQUIREMENTS maps sources, ARCHITECTURE and DECISIONS explain deployment, FILE_MAP locates code, UI_DESIGN tracks design, TESTS records evidence. Consult IMPLEMENTATION_PROMPT by section for details.

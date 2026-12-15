@@ -1,0 +1,16 @@
+package ais_test
+import rego.v1
+import data.ais.result
+
+rule := {"key":"A","role":"staff","resource":"room","action":"read","effect":"permit","condition":"shift"}
+grant := {"user":"a","resource":"room","id":"101","action":"read","start":1,"end":10,"status":"approved"}
+base := {"user":"a","roles":["staff"],"resource":"room","action":"read","id":"101","rules":[rule],"now":5,"grants":[]}
+test_missing if { not result.decision with input as base }
+test_shift if { result.decision with input as base with input.shift as true }
+test_temporary if { result.decision with input as base with input.grants as [grant] }
+test_expired if { not result.decision with input as base with input.grants as [grant] with input.now as 10 }
+test_scope if { not result.decision with input as base with input.grants as [grant] with input.id as "102" }
+test_override if {
+ deny := object.union(rule,{"effect":"deny","key":"D"})
+ not result.decision with input as base with input.rules as [rule,deny] with input.shift as true with input.grants as [grant]
+}

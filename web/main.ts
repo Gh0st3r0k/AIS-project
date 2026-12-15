@@ -1,0 +1,37 @@
+import { createApp } from "vue";
+import { createI18n } from "vue-i18n";
+import Keycloak from "keycloak-js";
+import App from "./App.vue";
+import "./style.css";
+import words from "./words.txt?raw";
+const messages: Record<string, Record<string, string>> = {
+  en: {},
+  sk: {},
+  ru: {},
+};
+for (const row of words.trim().split("\n")) {
+  const [key, ...values] = row.split("|");
+  if (values.length !== 3 || values.some((v) => !v)) throw Error(key);
+  Object.keys(messages).forEach((lang, i) => (messages[lang][key] = values[i]));
+}
+const locale = localStorage.locale || "en";
+const i18n = createI18n({ legacy: false, locale, messages });
+const base = import.meta.env.BASE_URL;
+const admin = base === "/admin/";
+document.title = admin ? "AIS Access" : "AIS Hotel";
+const kc = new Keycloak({
+  url: location.origin + "/auth",
+  realm: "ais",
+  clientId: admin ? "admin" : "hotel",
+});
+async function start() {
+  await kc.init({
+    onLoad: "login-required",
+    pkceMethod: "S256",
+    redirectUri: location.origin + base,
+    checkLoginIframe: false,
+    locale,
+  });
+  createApp(App, { kc, admin }).use(i18n).mount("#app");
+}
+start().catch(() => (document.body.textContent = messages[locale].unavailable));

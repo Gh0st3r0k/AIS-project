@@ -72,6 +72,6 @@ def test_theme(browser):
     assert p.locator("html").get_attribute("data-theme") == "dark"
     assert p.locator("html").get_attribute("lang") == "sk"
     p.locator(".primary").click()
-    assert p.locator("main select").count() == 5
+    assert p.locator("main section").first.locator("select").count() == 5
     p.set_viewport_size(dict(width=375, height=800))
     assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")

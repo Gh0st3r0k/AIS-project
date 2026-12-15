@@ -15,3 +15,5 @@ Next:
 2. Finish S1 builder, S3 review and S4 evidence workflows against PDF pages 13–14. Add scoped IAM read access and policy history links.
 3. Complete typed API examples, localized UX, readiness, tests and screenshots. Rerun tests/coverage.sh and tests/scenarios.py only on disposable demo data (stops OPA/audit).
 Checkpoint verification: pytest 8/8, Rego 6/6, live scenarios including expiry and Swagger passed. Inventory 22/22 off and 24/24 on. See TESTS for gaps. Identify checkpoint via git log -1.
+
+Stage 6 supersedes the fixed-row and append-only editor limitations above. Hotel uses up to 30 rows/module. Walk-ins lack IAM linkage. Reversible simulated statuses, shifts and reassignment are persisted. Draft editing, comparisons, dates, saved test probes and grant history exist. Next prioritize IAM and scoped review, then S4 reports. abc277d published to origin feature branch.

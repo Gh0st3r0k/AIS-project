@@ -99,3 +99,26 @@ now|Decision time|Čas rozhodnutia|Время решения
 basis|Decision reason|Dôvod rozhodnutia|Основание решения
 yes|Yes|Áno|Да
 no|No|Nie|Нет
+profile|Guest profiles|Profily hostí|Карточки гостей
+roster|Staff shifts|Služby personálu|Смены персонала
+create|Create|Vytvoriť|Создать
+edit|Edit|Upraviť|Изменить
+close|Close|Zavrieť|Закрыть
+cancelled|Cancelled|Zrušené|Отменено
+name|Name|Názov|Название
+email|Email (example.org)|E-mail (example.org)|Почта (example.org)
+capacity|Capacity|Kapacita|Вместимость
+arrival|Arrival|Príchod|Заезд
+departure|Departure|Odchod|Выезд
+roomId|Room ID|Číslo izby|Код номера
+profileId|Guest ID|Číslo hosťa|Код гостя
+bookingId|Booking ID|Číslo rezervácie|Код бронирования
+description|Description|Popis|Описание
+employee|Assigned employee|Pridelený zamestnanec|Исполнитель
+cents|Amount (enter euro cents)|Suma (zadajte centy)|Сумма (ввод в евроцентах)
+assignedShift|Assigned and on shift|Pridelené a v službe|Назначено и на смене
+from|Valid from|Platné od|Действует с
+until|Valid until|Platné do|Действует до
+record|Record ID|ID záznamu|Код записи
+compare|Compare with|Porovnať s|Сравнить с
+expected|Save expectation|Uložiť očakávanie|Сохранить ожидание

@@ -5,9 +5,10 @@ from fastapi import FastAPI, Depends, HTTPException, Header
 from fastapi.security import HTTPBearer, APIKeyHeader
 from fastapi.responses import HTMLResponse
 from fastapi.openapi.docs import get_swagger_ui_html
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import model_validator, BaseModel, ConfigDict, Field
 from sqlalchemy import create_engine, text
-from seed import modules, roles, records, rules, bootstrap
+import hotel as domain
+from seed import extensions, modules, roles, records, rules, bootstrap
 
 env = os.environ
 env["no_proxy"] = "localhost,127.0.0.1,keycloak"
@@ -300,7 +301,10 @@ if service == "authorization-service":
             q.subject.type == "user"
             and (
                 control
-                or (q.resource.type in modules and q.action.name in ["read", "update"])
+                or (
+                    q.resource.type in modules
+                    and q.action.name in ["read", "update", "create", "edit"]
+                )
             ),
             422,
             "invalid",
@@ -427,23 +431,56 @@ if service == "hotel-api":
     with db.begin() as c:
         save(c, "hotel", dict(rows=records, off=["reception2"], revision=1), True)
 
+        initial = load("hotel", c)
+        domain.enrich(initial)
+        save(c, "hotel", initial)
+
     @app.post("/facts", dependencies=[scope("FACTS")], tags=["Internal PIP"])
     def facts(q: Evaluation) -> dict:
         """Read assignment, shift and optimistic concurrency stamp."""
         state = load("hotel")
-        row = state["rows"][q.resource.type + q.resource.id]
+        row = (
+            {"owner": ""}
+            if q.action.name == "create"
+            else state["rows"][q.resource.type + q.resource.id]
+        )
         return dict(
             owner=row["owner"],
             shift=q.subject.id not in state["off"],
             revision=state["revision"],
         )
 
-    class Row(Model):
-        resource: str
-        id: str
-        owner: str
-        status: str
-        revision: int
+    Row = domain.Record
+
+    def existing(module, key):
+        require(
+            module in modules
+            and key.isdecimal()
+            and module + key in load("hotel")["rows"],
+            404,
+            "missing",
+        )
+
+    @app.post(prefix + "/records/{module}/{key}", tags=["Hotel"])
+    def edit_record(
+        module: str, key: str, value: domain.Edit, actor=Depends(session)
+    ) -> Row:
+        """Create at key new or edit at a numeric ID. Requires create or edit for the module. Booking dates cannot overlap in a room. Send the latest revision when editing."""
+        require(module == value.details.kind, 422, "invalid")
+        if key != "new":
+            existing(module, key)
+        meta = check(actor, "create" if key == "new" else "edit", module, key)
+        try:
+            with db.begin() as c:
+                state = load("hotel", c)
+                require(meta["revision"] == state["revision"], 409, "conflict")
+                result = domain.store(state, module, key, value)
+                save(c, "hotel", state)
+        except HTTPException:
+            finish(meta["id"], "conflict")
+            raise
+        finish(meta["id"])
+        return result
 
     @app.get(prefix + "/records/{module}", tags=["Hotel"])
     def listing(module: str, actor=Depends(session)) -> list[Row]:
@@ -463,7 +500,7 @@ if service == "hotel-api":
     @app.get(prefix + "/records/{module}/{key}", tags=["Hotel"])
     def detail(module: str, key: str, actor=Depends(session)) -> Row:
         """Read one authorized record."""
-        require(module in modules and key in ["101", "102"], 404, "missing")
+        existing(module, key)
         m = check(actor, "read", module, key)
         state = load("hotel")
         require(m["revision"] == state["revision"], 409, "conflict")
@@ -471,7 +508,9 @@ if service == "hotel-api":
         return state["rows"][module + key]
 
     states = dict(
-        booking=["reserved", "arrived", "departed"],
+        booking=["reserved", "arrived", "departed", "cancelled"],
+        profile=["active", "archived"],
+        roster=["shift", "off"],
         room=["available", "occupied"],
         invoice=["unpaid", "paid"],
         incident=["open", "done"],
@@ -485,7 +524,8 @@ if service == "hotel-api":
     @app.put(prefix + "/records/{module}/{key}", tags=["Hotel"])
     def update(module: str, key: str, value: Change, actor=Depends(session)) -> Status:
         """Apply a validated status change if authorization context is unchanged."""
-        require(module in states and key in ["101", "102"], 404, "missing")
+        existing(module, key)
+        require(module in states, 422, "invalid")
         require(value.status in states[module], 422, "invalid")
         m = check(actor, "update", module, key)
         with db.begin() as c:
@@ -494,12 +534,11 @@ if service == "hotel-api":
             if m["revision"] != state["revision"] or row["revision"] != value.revision:
                 finish(m["id"], "conflict")
                 raise HTTPException(409, "conflict")
-            row.update(status=value.status, revision=row["revision"] + 1)
-            if module == "booking":
-                state["rows"]["stay" + key].update(
-                    status=value.status, revision=row["revision"]
-                )
-            state["revision"] += 1
+            try:
+                domain.change_status(state, row, value.status)
+            except HTTPException:
+                finish(m["id"], "conflict")
+                raise
             save(c, "hotel", state)
         finish(m["id"])
         return Status()
@@ -509,10 +548,7 @@ if service == "hotel-api":
         require(env["DEMO"] == "true", 404)
         with db.begin() as c:
             state = load("hotel", c)
-            state.update(
-                off=["reception2"] if active else ["reception2", "reception"],
-                revision=state["revision"] + 1,
-            )
+            domain.set_shift(state, "reception", active)
             save(c, "hotel", state)
         return Status()
 
@@ -541,7 +577,9 @@ if service == "pap-service":
     def snapshot() -> dict:
         """Read a single committed version with current scoped grants."""
         data = load("registry")
-        selected = data["versions"][data["active"] - 1]["rules"] + bootstrap
+        selected = (
+            data["versions"][data["active"] - 1]["rules"] + extensions + bootstrap
+        )
         return dict(
             version=data["active"],
             rules=selected,
@@ -591,10 +629,63 @@ if service == "pap-service":
         role: Literal[
             "guest", "reception", "finance", "housekeeping", "maintenance", "manager"
         ]
-        resource: Literal["booking", "stay", "invoice", "incident", "room", "cleaning"]
-        action: Literal["read", "update"]
+        resource: Literal[
+            "booking",
+            "stay",
+            "invoice",
+            "incident",
+            "room",
+            "cleaning",
+            "profile",
+            "roster",
+        ]
+        action: Literal["read", "update", "create", "edit"]
         effect: Literal["permit", "deny"]
-        condition: Literal["always", "shift", "assigned"]
+        condition: Literal["always", "shift", "assigned", "assignedShift"]
+        validFrom: int = Field(default=0, ge=0, le=253402300799)
+        validUntil: int = Field(default=253402300800, gt=0, le=253402300800)
+
+        @model_validator(mode="after")
+        def validate_rule(self):
+            if self.validFrom >= self.validUntil:
+                raise ValueError("invalid interval")
+            if self.resource == "stay" and self.action != "read":
+                raise ValueError("read only")
+            if self.resource == "roster" and self.action not in ("read", "update"):
+                raise ValueError("unknown roster action")
+            if self.action == "create" and self.condition.startswith("assigned"):
+                raise ValueError("no prior assignment")
+            return self
+
+    class Probe(Model):
+        rule: Rule
+        shift: bool
+        assigned: bool
+        expected: bool
+
+    def simulate(version, rule, shift, assigned, now):
+        facts = dict(
+            roles=[rule.role],
+            resource=rule.resource,
+            action=rule.action,
+            shift=shift,
+            user="test",
+            owner="test" if assigned else "other",
+            rules=version["rules"] + extensions,
+            grants=[],
+            now=now,
+        )
+        response = remote(
+            "pdp-opa:8181", "/v1/data/ais/result", data={"input": facts}
+        ).get("result", {})
+        require(type(response.get("decision")) is bool, 503, "unavailable")
+        return response
+
+    def verify_cases(version, now):
+        for case in version.get("cases", []):
+            probe = Probe.model_validate(case)
+            verdict = simulate(version, probe.rule, probe.shift, probe.assigned, now)
+            require(verdict["decision"] == probe.expected, 409, "conflict")
 
     class Workflow(Model):
         action: Literal[
@@ -614,9 +705,13 @@ if service == "pap-service":
         rule: Rule | None = None
         reason: str = Field(default="", max_length=200)
         seconds: int = Field(default=60, ge=10, le=3600)
-        id: Literal["101", "102"] = "101"
+        id: domain.Key = "101"
         shift: bool = True
         assigned: bool = True
+        editVersion: int = Field(default=0, ge=0)
+        editRevision: int = Field(default=0, ge=0)
+        replaceKey: str = Field(default="", max_length=40)
+        expected: bool | None = None
 
     @app.post(prefix + "/workflow", tags=["Administration"])
     def workflow(w: Workflow, actor=Depends(session)) -> dict:
@@ -632,7 +727,14 @@ if service == "pap-service":
             current = versions[data["active"] - 1]
             now = time.time()
             if action == "request":
-                require(w.rule and w.reason.strip(), 422, "invalid")
+                require(
+                    w.rule
+                    and w.reason.strip()
+                    and w.rule.action in ["read", "update"]
+                    and w.rule.resource != "roster",
+                    422,
+                    "invalid",
+                )
                 grants.append(
                     dict(
                         user=user,
@@ -647,16 +749,43 @@ if service == "pap-service":
                 )
             elif action == "draft":
                 require(w.rule, 422, "invalid")
-                rule = dict(**w.rule.model_dump(), key="v" + str(len(versions) + 1))
-                versions.append(
-                    dict(
-                        author=user,
-                        at=now,
-                        status="draft",
-                        rules=current["rules"] + [rule],
-                        base=data["active"],
+                if w.editVersion:
+                    require(w.editVersion <= len(versions), 404, "missing")
+                    draft = versions[w.editVersion - 1]
+                    require(
+                        draft["status"] == "draft"
+                        and draft["author"] == user
+                        and draft.get("revision", 0) == w.editRevision,
+                        409,
+                        "conflict",
                     )
-                )
+                else:
+                    draft = dict(
+                        author=user,
+                        status="draft",
+                        rules=list(current["rules"]),
+                        base=data["active"],
+                        revision=0,
+                    )
+                    versions.append(draft)
+                replacement = w.rule.model_dump()
+                if w.replaceKey:
+                    target = next(
+                        (
+                            i
+                            for i, r in enumerate(draft["rules"])
+                            if r["key"] == w.replaceKey
+                        ),
+                        None,
+                    )
+                    require(target is not None, 404, "missing")
+                    draft["rules"][target] = dict(**replacement, key=w.replaceKey)
+                else:
+                    draft["rules"].append(
+                        dict(**replacement, key="r-" + uuid.uuid4().hex[:12])
+                    )
+                draft.update(at=now, revision=draft.get("revision", 0) + 1)
+                result = {"version": w.editVersion or len(versions)}
             elif action == "review":
                 require(w.reason.strip(), 422, "invalid")
                 data["reviews"].append(
@@ -672,7 +801,11 @@ if service == "pap-service":
                         and g["status"] == "pending"
                         and now < g["end"]
                     )
-                    or (action == "revoke" and g["status"] == "approved"),
+                    or (
+                        action == "revoke"
+                        and g["status"] == "approved"
+                        and now < g["end"]
+                    ),
                     409,
                     "conflict",
                 )
@@ -682,26 +815,40 @@ if service == "pap-service":
                         "reject": "rejected",
                         "revoke": "revoked",
                     }[action],
-                    approver=user,
+                    **({"revoker": user} if action == "revoke" else {"approver": user}),
+                )
+                g.setdefault("history", []).append(
+                    dict(action=action, at=now, user=user)
                 )
             else:
                 require(w.number <= len(versions), 404, "missing")
                 v = versions[w.number - 1]
                 if action == "simulate":
                     require(w.rule, 422, "invalid")
-                    facts = dict(
-                        roles=[w.rule.role],
-                        resource=w.rule.resource,
-                        action=w.rule.action,
-                        shift=w.shift,
-                        user="test",
-                        owner="test" if w.assigned else "other",
-                        rules=v["rules"],
-                        grants=[],
-                    )
-                    result = remote(
-                        "pdp-opa:8181", "/v1/data/ais/result", data={"input": facts}
-                    )["result"]
+                    result = simulate(v, w.rule, w.shift, w.assigned, now)
+                    result.update(version=w.number, at=now, simulation=True)
+                    if w.expected is not None:
+                        require(
+                            v["status"] == "draft" and v["author"] == user,
+                            409,
+                            "conflict",
+                        )
+                        case = Probe(
+                            rule=w.rule,
+                            shift=w.shift,
+                            assigned=w.assigned,
+                            expected=w.expected,
+                        ).model_dump()
+                        cases = v.setdefault("cases", [])
+                        cases[:] = [
+                            c
+                            for c in cases
+                            if c["rule"] != case["rule"]
+                            or (c["shift"], c["assigned"]) != (w.shift, w.assigned)
+                        ]
+                        require(len(cases) < 32, 409, "conflict")
+                        cases.append(case)
+                        result["passed"] = w.expected == result["decision"]
                 elif action in ["approve", "reject"]:
                     require(user != v["author"])
                     require(v["status"] == "pending", 409, "conflict")
@@ -713,6 +860,7 @@ if service == "pap-service":
                     require(
                         v["status"] == "draft" and user == v["author"], 409, "conflict"
                     )
+                    verify_cases(v, now)
                     # Regression checks against the actual candidate, independent of user input.
                     for test_role, expected in [("guest", True), ("auditor", False)]:
                         probe = dict(
@@ -722,7 +870,7 @@ if service == "pap-service":
                             user="test",
                             owner="test",
                             shift=True,
-                            rules=v["rules"],
+                            rules=v["rules"] + extensions,
                             grants=[],
                         )
                         check_result = remote(
@@ -745,6 +893,7 @@ if service == "pap-service":
                         409,
                         "conflict",
                     )
+                    verify_cases(v, now)
                     current["status"] = "archived"
                     if action == "rollback":
                         v = dict(rules=v["rules"], author=user, source=w.number)

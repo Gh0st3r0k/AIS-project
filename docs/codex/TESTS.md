@@ -8,12 +8,12 @@ Run sh tests/coverage.sh in a running Compose project. Imports the application p
 
 | Service | DEMO=false | DEMO=true |
 |---|---|---|
-| hotel-api | 6/6 100% | 7/7 100% |
+| hotel-api | 7/7 100% | 8/8 100% |
 | pap-service | 7/7 100% | 8/8 100% |
 | pip-service | 2/2 100% | 2/2 100% |
 | audit-service | 4/4 100% | 4/4 100% |
 | authorization-service | 3/3 100% | 3/3 100% |
-| Total | 22/22 100% | 24/24 100% |
+| Total | 23/23 100% | 25/25 100% |
 
 Counts measure route inclusion only. More specific response models, scope descriptions and per-operation examples outstanding.
 
@@ -30,3 +30,6 @@ Final Linux checkpoint rerun after credential separation: docker compose config 
 
 For browser tests install Python Playwright, pytest and openapi-spec-validator and supply Chromium at /usr/bin/chromium. Run from repository root with .env present. This cloud uses PYTHONPATH=/tmp/oas for the additional test dependencies. Do not retain tokens or browser recordings.
 Final python -m pytest -q tests passed 8/8 (seven browser checks and dictionary completeness for declared keys and literal calls), one pytest plugin deprecation warning.
+
+## Stage 6
+Linux Compose upgrade on ais-live, pytest 8 passed, one dependency warning. Route comparison 23/23 normal and 25/25 demo. Rego 8/8 including revocation and rule validity. Clean ais-qa6 (PORT=8081) tested with python tests/hotel_flow.py and python tests/policy_flow.py. Passed persisted creation, conflicting bookings, room occupancy, reassigned tasks, same-session shift denial, draft isolation, edit conflict, invalid interval and expected-result gate. The additional flows append data. Run fixed-count fixture tests first.

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HotelRecords from "./HotelRecords.vue";
 import { ref, computed, reactive, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type Keycloak from "keycloak-js";
@@ -26,16 +27,36 @@ const has = (r: string) => kc.hasRealmRole(r);
 const manage = has("manager"),
   author = has("policy"),
   inspect = manage || author || has("auditor");
-const modules = ["booking", "room", "cleaning", "invoice", "incident", "stay"];
+const modules = [
+  "booking",
+  "room",
+  "cleaning",
+  "invoice",
+  "incident",
+  "stay",
+  "profile",
+  "roster",
+];
+const preferences: Record<string, string[]> = {
+  reception: ["booking", "room", "profile"],
+  housekeeping: ["cleaning"],
+  maintenance: ["incident"],
+  finance: ["invoice"],
+  manager: ["booking", "room", "incident", "cleaning", "roster"],
+  guest: ["stay"],
+};
+const mine = Object.keys(preferences)
+  .filter(has)
+  .flatMap((r) => preferences[r]);
 const nav = admin
   ? inspect
     ? ["policies", ...(manage ? ["requests"] : []), "events"]
     : has("demo")
       ? ["demo"]
       : ["requests"]
-  : modules;
+  : [...new Set(mine)];
 const demoEnabled = ref(false);
-const page = ref(nav[0]),
+const page = ref(nav[0] || "denied"),
   search = ref(""),
   error = ref(""),
   busy = ref(false),
@@ -61,20 +82,35 @@ const controls: Record<string, string[]> = {
     "manager",
   ],
   resource: modules,
-  action: ["read", "update"],
-  condition: ["always", "assigned", "shift"],
+  action: ["read", "update", "create", "edit"],
+  condition: ["always", "assigned", "shift", "assignedShift"],
   effect: ["permit", "deny"],
 };
 const rule = reactive<Record<string, string>>(
   Object.fromEntries(Object.entries(controls).map(([k, v]) => [k, v[0]])),
 );
-const states: Record<string, string[]> = {
-  booking: ["reserved", "arrived", "departed"],
-  room: ["available", "occupied"],
-  invoice: ["unpaid", "paid"],
-  incident: ["open", "done"],
-  cleaning: ["open", "done"],
-};
+const editable = computed(
+  () =>
+    (has("reception") && ["booking", "room", "profile"].includes(page.value)) ||
+    (manage && ["incident", "cleaning"].includes(page.value)) ||
+    (has("finance") && page.value === "invoice"),
+);
+const canUpdate = computed(
+  () =>
+    editable.value ||
+    (page.value === "roster" && manage) ||
+    (page.value === "incident" && has("maintenance")) ||
+    (page.value === "cleaning" && has("housekeeping")),
+);
+const refresh = ref(0);
+function saveRecord(key: string, body: object, method: string) {
+  run(async () => {
+    await api("records/" + page.value + "/" + key, body, method);
+    refresh.value++;
+    notice.value = t("completed");
+    await load();
+  });
+}
 const form = reactive({
   rule,
   reason: "",
@@ -130,6 +166,7 @@ async function run(task: () => Promise<void>) {
 }
 async function load() {
   rows.value = [];
+  if (page.value === "denied") throw Error(t("denied"));
   if (!admin) rows.value = await api("records/" + page.value);
   else if (page.value === "events") rows.value = await api("events");
   else if (page.value === "requests" && !manage)
@@ -139,9 +176,92 @@ async function load() {
     rows.value = data.value.grants;
   }
 }
-function workflow(action: string, number = 1, kind = "policy") {
+const draft = reactive({
+  editVersion: 0,
+  editRevision: 0,
+  replaceKey: "",
+  from: "",
+  until: "",
+});
+const sim = ref<any>();
+const compare = ref(0);
+function localTime(seconds: number) {
+  if (!seconds || seconds === 253402300800) return "";
+  const value = new Date(seconds * 1000);
+  return new Date(value.getTime() - value.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 19);
+}
+function begin(v = 0, r?: any) {
+  edit.value = true;
+  Object.assign(draft, {
+    editVersion: v,
+    editRevision: v ? data.value.versions[v - 1].revision || 0 : 0,
+    replaceKey: r?.key || "",
+    from: localTime(r?.validFrom),
+    until: localTime(r?.validUntil),
+  });
+  for (const k of Object.keys(controls)) rule[k] = r?.[k] || controls[k][0];
+  window.scrollTo(0, 0);
+}
+function describe(r: any) {
+  return (
+    [r.role, r.resource, r.action, r.condition, r.effect]
+      .map((k) => t(k))
+      .join(" · ") +
+    (r.validFrom ? " · " + date(r.validFrom) : "") +
+    (r.validUntil && r.validUntil !== 253402300800
+      ? " → " + date(r.validUntil)
+      : "")
+  );
+}
+function changes(v: any) {
+  const old = data.value.versions[compare.value - 1] || current.value;
+  return v.rules.flatMap((r: any) => {
+    const before = old.rules.find((b: any) => b.key === r.key);
+    return !before
+      ? ["+ " + describe(r)]
+      : describe(before) !== describe(r)
+        ? ["− " + describe(before), "+ " + describe(r)]
+        : [];
+  });
+}
+function signature(g: any) {
+  return ["approved", "pending"].includes(g.status) && g.end <= clock.value
+    ? "expired"
+    : g.status;
+}
+const clock = ref(Date.now() / 1000);
+setInterval(() => (clock.value = Date.now() / 1000), 1000);
+function workflow(
+  action: string,
+  number = 1,
+  kind = "policy",
+  expected?: boolean,
+) {
   run(async () => {
-    const result = await api("workflow", { ...form, action, number, kind });
+    const payload: any = { action, number, kind };
+    if (action === "request")
+      Object.assign(payload, {
+        ...form,
+        rule: { ...rule, role: "guest", effect: "permit", condition: "always" },
+      });
+    if (action === "review") payload.reason = form.reason;
+    if (action === "draft" || action === "simulate") {
+      const { from, until, ...target } = draft;
+      Object.assign(payload, target, {
+        rule: {
+          ...rule,
+          validFrom: from ? Date.parse(from) / 1000 : 0,
+          validUntil: until ? Date.parse(until) / 1000 : 253402300800,
+        },
+        assigned: form.assigned,
+        shift: form.shift,
+        expected,
+      });
+    }
+    const result = await api("workflow", payload);
+    sim.value = result.simulation ? result : null;
     notice.value =
       action === "simulate"
         ? t(result.decision ? "permit" : "deny") +
@@ -150,11 +270,15 @@ function workflow(action: string, number = 1, kind = "policy") {
           " " +
           result.matched.join(", ")
         : t("completed");
-    edit.value = false;
+    if (action !== "simulate") edit.value = false;
     await load();
   });
 }
 function navigate(name: string) {
+  edit.value = false;
+  sim.value = null;
+  rule.action = "read";
+  rule.resource = "booking";
   page.value = name;
   search.value = "";
   run(load);
@@ -223,7 +347,7 @@ run(async () => {
       <button
         class="primary"
         v-if="page === 'policies' && author"
-        @click="edit = !edit"
+        @click="edit ? (edit = false) : begin()"
       >
         ＋ {{ t("new") }}
       </button>
@@ -239,10 +363,29 @@ run(async () => {
             v-show="edit || ['resource', 'action'].includes(String(key))"
             >{{ t(String(key)) }}
             <select v-model="rule[key]">
-              <option v-for="v in choices" :value="v">{{ t(v) }}</option>
+              <option
+                v-for="v in choices.filter(
+                  (v) => edit || !['create', 'edit', 'roster'].includes(v),
+                )"
+                :value="v"
+              >
+                {{ t(v) }}
+              </option>
             </select></label
           >
           <template v-if="edit">
+            <label
+              >{{ t("from")
+              }}<input type="datetime-local" step="1" v-model="draft.from"
+            /></label>
+            <label
+              >{{ t("until")
+              }}<input type="datetime-local" step="1" v-model="draft.until"
+            /></label>
+            <p>
+              {{ draft.editVersion ? "v" + draft.editVersion : t("new") }} ·
+              {{ describe(rule) }}
+            </p>
             <button @click="workflow('draft')">{{ t("save") }}</button>
             <label
               ><input type="checkbox" v-model="form.shift" />{{
@@ -256,10 +399,14 @@ run(async () => {
             >
           </template>
           <template v-else>
-            <select v-model="form.id">
-              <option>101</option>
-              <option>102</option>
-            </select>
+            <label
+              >{{ t("record")
+              }}<input
+                v-model="form.id"
+                pattern="[1-9][0-9]{2,5}"
+                maxlength="6"
+                required
+            /></label>
             <label
               >{{ t("seconds") }}
               <input type="number" v-model="form.seconds" min="10" max="3600"
@@ -334,19 +481,63 @@ run(async () => {
         </section>
         <section>
           <h2>{{ t("history") }}</h2>
+          <label
+            >{{ t("compare")
+            }}<select v-model="compare">
+              <option :value="0">{{ t("active") }}</option>
+              <option v-for="(_, i) in data.versions" :value="+i + 1">
+                v{{ +i + 1 }}
+              </option>
+            </select></label
+          >
           <article v-for="(v, i) in data.versions">
             v{{ +i + 1 }} · {{ v.author }} · {{ date(v.at) }} ·
             {{ t(v.status) }}
             <details>
               <summary>{{ v.rules.length }} · {{ t("policies") }}</summary>
               <p v-for="r in v.rules">
-                {{
-                  [r.role, r.resource, r.action, r.condition, r.effect]
-                    .map((k) => t(k))
-                    .join(" · ")
-                }}
+                {{ r.key }} · {{ describe(r) }}
+                <button
+                  v-if="author && ['active', 'draft'].includes(v.status)"
+                  @click="begin(v.status === 'draft' ? +i + 1 : 0, r)"
+                >
+                  {{ t("edit") }}
+                </button>
               </p>
             </details>
+            <details>
+              <summary>{{ t("compare") }} · {{ changes(v).length }}</summary>
+              <p v-for="line in changes(v)">{{ line }}</p>
+            </details>
+            <template v-if="v.status === 'draft' && author">
+              <button @click="begin(+i + 1)">＋ {{ t("create") }}</button>
+              <button
+                v-for="expect in [true, false]"
+                @click="workflow('simulate', +i + 1, 'policy', expect)"
+              >
+                {{ t("expected") }} · {{ t(expect ? "permit" : "deny") }}
+              </button>
+              <p v-for="c in v.cases">
+                {{ describe(c.rule) }} → {{ t(c.expected ? "permit" : "deny") }}
+              </p>
+            </template>
+            <ol v-if="sim?.version === +i + 1">
+              <li>
+                {{ t("simulate") }} · {{ date(sim.at) }} · v{{ sim.version }}
+              </li>
+              <li>
+                {{ t("opa") }} · {{ t(sim.reason) }} ·
+                {{ sim.matched.join(", ") }}
+              </li>
+              <li :class="sim.decision ? 'permit' : 'deny'">
+                {{ t(sim.decision ? "permit" : "deny") }}
+                {{
+                  sim.passed === undefined
+                    ? ""
+                    : t(sim.passed ? "completed" : "conflict")
+                }}
+              </li>
+            </ol>
             <button v-if="author" @click="workflow('simulate', +i + 1)">
               {{ t("simulate") }}
             </button>
@@ -384,11 +575,19 @@ run(async () => {
         </button>
       </section>
       <section v-else-if="page === 'requests'">
-        <article v-for="(g, i) in rows">
+        <input v-model="search" :placeholder="t('search')" />
+        <article v-for="(g, i) in rows" v-show="filter([g]).length">
           {{ g.user }} · {{ t(g.resource) }} #{{ g.id }} · {{ t(g.action) }} ·
           {{ g.reason }} · {{ date(g.end) }} ·
-          {{ t(g.end < Date.now() / 1000 ? "expired" : g.status) }}
-          <template v-if="manage"
+          {{ t(signature(g)) }}
+          <details>
+            <summary>{{ t("history") }}</summary>
+            <p>{{ date(g.start) }} · {{ g.user }}</p>
+            <p v-for="e in g.history">
+              {{ date(e.at) }} · {{ e.user }} · {{ t(e.action) }}
+            </p>
+          </details>
+          <template v-if="manage && signature(g) !== 'expired'"
             ><button
               v-for="a in g.status === 'pending'
                 ? ['approve', 'reject']
@@ -442,30 +641,15 @@ run(async () => {
           </p>
         </details>
       </section>
-      <section v-else-if="!admin">
-        <input v-model="search" :placeholder="t('search')" />
-        <article v-for="r in filter(rows)">
-          #{{ r.id }} · {{ r.owner }} · {{ t(r.status) }}
-          <template v-if="states[page]"
-            ><button
-              v-for="s in states[page].filter((s) => s !== r.status)"
-              @click="
-                run(async () => {
-                  await api(
-                    'records/' + page + '/' + r.id,
-                    { status: s, revision: r.revision },
-                    'PUT',
-                  );
-                  await load();
-                })
-              "
-            >
-              {{ t(s) }}
-            </button></template
-          >
-        </article>
-        <p v-if="!rows.length && !busy">{{ t("empty") }}</p>
-      </section>
+      <HotelRecords
+        v-else-if="!admin && page !== 'denied'"
+        :key="page + refresh"
+        :page="page"
+        :rows="rows"
+        :editable="editable"
+        :can-update="canUpdate"
+        @save="saveRecord"
+      />
     </fieldset>
   </main>
 </template>

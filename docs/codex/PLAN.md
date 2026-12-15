@@ -9,3 +9,9 @@ Stage 1 login and registry passed, see TESTS for gaps.
 Stage 3 partial. Status changes tested for H1-H3, H4 ownership passed. Expand domain fields, assignment and creation workflows. S1 add draft revisions, scoped tests, comparisons and validity. S2 verify live expiry. S3 implement scoped reviews, rights evidence, outcomes and referrals.
 Stage 4 partial. Decision timeline and developer docs operational. Add findings, IAM registry, health, full localization and role-aware entry. Improve OpenAPI examples and contracts.
 Stage 5 partial. See TESTS for exact coverage. Rerun after changes.
+
+[ ] 6 Hotel creation, editing, reservation occupancy, roster and assignment path tested. S1 rule revisions and S2 expiry covered. Remaining checks include full UI E2E, broader guest self-service, permissions across changed roles and grant scopes.
+[ ] 7 IAM, scoped reviews, audit reports, operational views
+[ ] 8 Migrations, isolation, reliable outcomes and concurrency
+[ ] 9 Localization, documentation quality, branded login and browser evidence
+[ ] 10 Final acceptance and portability

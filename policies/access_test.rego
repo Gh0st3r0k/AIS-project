@@ -14,3 +14,12 @@ test_override if {
  deny := object.union(rule,{"effect":"deny","key":"D"})
  not result.decision with input as base with input.rules as [rule,deny] with input.shift as true with input.grants as [grant]
 }
+test_rule_interval if {
+ dated := object.union(rule,{"validFrom":5,"validUntil":6})
+ result.decision with input as base with input.shift as true with input.rules as [dated]
+ not result.decision with input as base with input.shift as true with input.rules as [dated] with input.now as 6
+}
+test_revocation if {
+ revoked := object.union(grant,{"status":"revoked"})
+ not result.decision with input as base with input.grants as [revoked]
+}

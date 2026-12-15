@@ -8,3 +8,13 @@ Use separate private browser profiles for different users. Set DEMO=true first.
 4. As policy create a Deny rule for Reception / Bookings / Read / Always. Save, inspect the draft history, use the builder selectors for simulation and submit. Confirm both bookings are still visible. Approve as manager, publish as policy and refresh Bookings. Restore the prior archived version and verify visibility returns.
 5. Manager can record a review note on Requests. Full entitlement review is outstanding.
 6. As auditor open Audit logs, search reception and expand individual decisions. Compare matched identifiers, versions and PEP outcomes. Missing outcomes are unknown. This checkpoint does not generate formal audit reports.
+
+## Stage 6 hotel flow
+
+Use only synthetic data. As reception create a Guest profile with an example.org email, then a Room. Record both generated IDs. Create a booking using those IDs and non-overlapping dates. Check in and inspect the occupied room, then check out to release it. An overlapping reservation is rejected. New walk-in profiles have no IAM account. The two linked synthetic guest accounts can inspect their own stays.
+
+As manager create a cleaning task for the new room and assign it to housekeeping. Open Cleaning as that worker in a separate profile. Reassign to housekeeping2 and refresh the first session. Use Staff shifts to change reception availability. Restore the shift afterwards. As finance create an invoice for the booking using integer cents. Mark it paid to simulate settlement. The unpaid action reverses a simulated settlement.
+
+## Policy editor
+
+Use the version history disclosure to edit an existing rule, or add a new rule to a draft. Validity uses local date/time converted to UTC seconds and an exclusive end. Compare versions using the selector above the history. Select rule inputs in the builder and use Save expectation on a draft. Saving another expectation for the same inputs replaces it. Submission and publication rerun these cases in OPA. Unmet expectations produce a conflict.

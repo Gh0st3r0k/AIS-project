@@ -229,3 +229,7 @@ label {
     gap: 0;
   }
 }
+.facts {display:flex;flex-wrap:wrap;gap:14px 36px;margin-bottom:12px;overflow-wrap:anywhere}
+article h3 {margin:4px 0 8px;font-size:15px}
+form {padding:12px 0;border-bottom:1px solid var(--line)}
+form label {margin:6px;max-width:100%}

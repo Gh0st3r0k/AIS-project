@@ -64,3 +64,16 @@ for role in roles:
                 effect="permit",
             )
         )
+
+# Extend the initial catalog without mutating already published snapshots.
+modules.extend(["profile", "roster"])
+extension_start = len(rules)
+add("reception", "profile", "read update", "shift")
+add("reception", "profile booking room", "create edit", "shift")
+add("manager", "roster", "read update")
+add("manager", "incident cleaning", "create edit")
+add("finance", "invoice", "create edit", "shift")
+extensions = rules[extension_start:]
+del rules[extension_start:]
+for rule in extensions:
+    rule["key"] = "hotel-" + rule["key"]

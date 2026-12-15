@@ -1,0 +1,5 @@
+fastapi==0.116.1
+pydantic==2.14.4
+pytest==9.2.0
+playwright==1.62.0
+openapi-spec-validator==0.9.0

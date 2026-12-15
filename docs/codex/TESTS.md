@@ -43,3 +43,6 @@ Linux existing-volume upgrade to 002_outcomes confirmed with SELECT version_num 
 
 ## Stage 9
 On ais-qa7 the inventory checked all 27 normal and 29 demo operations including body and response example validation. Live schema validation, Swagger rendering and authenticated PAP Try it out passed. Repeated tests/scenarios.py passed outages, SSO, IDOR, shift, grant expiry and revocation, publication and restoration. On fresh ais-qa9 (port 8083, both flags false), tests/normal_flow.py checked internal path isolation, absent developer docs and demo control, localized branded login and a real booking list. Three dark login screenshots reviewed. Contrast of the locale control was subsequently increased.
+
+## Stage 10 regression checkpoint
+Linux updated main instance pytest 15/15, including seven domain cases, seven browser cases and dictionary check across Vue files. One third-party deprecation warning. Repeated UI S1-S4, governance, policy and hotel scripts passed on the upgraded QA project with the new response schemas. Windows Docker Desktop was unavailable. No claim of platform verification outside Linux.

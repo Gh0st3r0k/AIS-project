@@ -18,3 +18,4 @@ Stage 5 partial. See TESTS for exact coverage. Rerun after changes.
 7 partial. Scoped IAM review and audit reports verified. Explicit role activation, delegation, full historical snapshot reconstruction and complete service inventory still open.
 8 partial. Alembic and outcome retry verified. Remaining risks include cross-service changes during a decision and untested live IAM role reassignment.
 9 partial. All routes, typed examples, theme and three languages tested on representative views. Dynamic text, accessibility and endpoint-specific error review remain.
+10 regression passed on Linux for implemented flows. See remaining acceptance limitations in STATE.

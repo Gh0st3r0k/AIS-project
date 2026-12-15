@@ -1,0 +1,162 @@
+policies|Policies|Politiky|Политики
+requests|Requests|Žiadosti|Заявки
+events|Audit logs|Auditné záznamy|Журнал аудита
+demo|Demo Mode|Demo režim|Деморежим
+authorization|Authorization|Autorizácia|Авторизация
+operations|Operations|Prevádzka|Операции
+new|New policy|Nová politika|Новая политика
+activeCount|Active policies|Aktívne politiky|Активные политики
+pendingCount|Pending approval|Čaká na schválenie|Ожидают одобрения
+permitCount|Permit rules|Povoľujúce pravidlá|Разрешающие правила
+needs|Requires review|Na kontrolu|Требуют проверки
+registry|Policy registry|Register politík|Реестр политик
+search|Search|Hľadať|Поиск
+active|Active|Aktívne|Активна
+draft|Draft|Návrh|Черновик
+pending|Pending|Čaká|На рассмотрении
+approved|Approved|Schválené|Одобрено
+rejected|Rejected|Zamietnuté|Отклонено
+archived|Archived|Archivované|В архиве
+revoked|Revoked|Odvolané|Отозвано
+expired|Expired|Vypršalo|Истекло
+submit|Submit|Predložiť|На проверку
+approve|Approve|Schváliť|Одобрить
+reject|Reject|Zamietnuť|Отклонить
+revoke|Revoke|Odvolať|Отозвать
+publish|Publish|Publikovať|Опубликовать
+rollback|Restore|Obnoviť|Восстановить
+simulate|Simulate|Simulovať|Моделировать
+review|Record review|Zapísať revíziu|Записать ревизию
+request|Request access|Žiadať prístup|Запросить доступ
+booking|Bookings|Rezervácie|Бронирования
+room|Rooms|Izby|Номера
+cleaning|Cleaning|Upratovanie|Уборка
+invoice|Invoices|Faktúry|Счета
+incident|Incidents|Incidenty|Инциденты
+stay|My stays|Moje pobyty|Мои поездки
+guest|Guest|Hosť|Гость
+maintenance|Technician|Údržbár|Техник
+housekeeping|Housekeeping|Upratovač|Горничная
+finance|Accountant|Účtovník|Бухгалтер
+manager|Manager|Manažér|Управляющий
+reception|Reception|Recepcia|Ресепшен
+read|Read|Čítať|Чтение
+update|Update|Upraviť|Изменить
+permit|Permit|Povoliť|Разрешить
+deny|Deny|Zamietnuť|Запретить
+error|Error|Chyba|Ошибка
+always|Always|Vždy|Всегда
+shift|On shift|V službe|На смене
+assigned|Assigned|Pridelené|Назначено
+off|End shift|Ukončiť službu|Закончить смену
+reserved|Reserved|Rezervované|Забронировано
+arrived|Checked in|Ubytovaný|Заселён
+departed|Checked out|Odhlásený|Выселен
+available|Available|Voľné|Свободно
+occupied|Occupied|Obsadené|Занято
+unpaid|Unpaid|Nezaplatené|Не оплачено
+paid|Paid|Zaplatené|Оплачено
+open|Open|Otvorené|Открыто
+done|Done|Hotovo|Готово
+logout|Sign out|Odhlásiť|Выйти
+light|Light|Svetlá|Светлая
+system|System|Systémová|Системная
+dark|Dark|Tmavá|Тёмная
+empty|No visible records|Žiadne viditeľné záznamy|Нет доступных записей
+loading|Loading…|Načítava sa…|Загрузка…
+denied|Access denied|Prístup zamietnutý|Доступ запрещён
+unavailable|Service unavailable|Služba nedostupná|Сервис недоступен
+invalid|Check input|Skontrolujte vstup|Проверьте данные
+conflict|Refresh and retry|Obnovte a skúste znova|Обновите и повторите
+reason|Justification|Odôvodnenie|Обоснование
+seconds|Seconds|Sekundy|Секунды
+history|Version history|História verzií|История версий
+save|Save|Uložiť|Сохранить
+trace|Decision trace|Stopa rozhodnutia|Ход решения
+completed|Completed|Dokončené|Выполнено
+blocked|Blocked|Blokované|Заблокировано
+unknown|Unknown|Neznáme|Неизвестно
+status|Status|Stav|Статус
+role|Role|Rola|Роль
+effect|Effect|Účinok|Эффект
+action|Action|Akcia|Действие
+resource|Resource|Zdroj|Ресурс
+condition|Condition|Podmienka|Условие
+pep|Enforcement point|Bod vynútenia|Точка контроля
+authzen|Request validation|Overenie požiadavky|Проверка запроса
+pip|Trusted attributes|Dôveryhodné atribúty|Проверенные атрибуты
+pap|Policy snapshot|Snímka politiky|Версия политик
+opa|Rule evaluation|Vyhodnotenie pravidiel|Вычисление правил
+audit|Audit write|Zápis auditu|Запись аудита
+explicit|Explicit denial|Výslovné zamietnutie|Явный запрет
+temporary|Temporary grant|Dočasné oprávnenie|Временное разрешение
+matched|Matched rules|Zhodné pravidlá|Совпавшие правила
+default|Default denial|Predvolené zamietnutie|Запрет по умолчанию
+version|Version|Verzia|Версия
+hash|Policy digest|Odtlačok politiky|Хеш политики
+revision|Revision|Revízia|Редакция
+now|Decision time|Čas rozhodnutia|Время решения
+basis|Decision reason|Dôvod rozhodnutia|Основание решения
+yes|Yes|Áno|Да
+no|No|Nie|Нет
+profile|Guest profiles|Profily hostí|Карточки гостей
+roster|Staff shifts|Služby personálu|Смены персонала
+create|Create|Vytvoriť|Создать
+edit|Edit|Upraviť|Изменить
+close|Close|Zavrieť|Закрыть
+cancelled|Cancelled|Zrušené|Отменено
+name|Name|Názov|Название
+email|Email (example.org)|E-mail (example.org)|Почта (example.org)
+capacity|Capacity|Kapacita|Вместимость
+arrival|Arrival|Príchod|Заезд
+departure|Departure|Odchod|Выезд
+roomId|Room ID|Číslo izby|Код номера
+profileId|Guest ID|Číslo hosťa|Код гостя
+bookingId|Booking ID|Číslo rezervácie|Код бронирования
+description|Description|Popis|Описание
+employee|Assigned employee|Pridelený zamestnanec|Исполнитель
+cents|Amount (enter euro cents)|Suma (zadajte centy)|Сумма (ввод в евроцентах)
+assignedShift|Assigned and on shift|Pridelené a v službe|Назначено и на смене
+from|Valid from|Platné od|Действует с
+until|Valid until|Platné do|Действует до
+record|Record ID|ID záznamu|Код записи
+compare|Compare with|Porovnať s|Сравнить с
+expected|Save expectation|Uložiť očakávanie|Сохранить ожидание
+dashboard|Dashboard|Prehľad|Обзор
+reviews|Access reviews|Revízie prístupu|Ревизии доступа
+reports|Audit reports|Auditné správy|Отчёты аудита
+finding|Finding|Zistenie|Вывод аудитора
+recommendation|Recommendation|Odporúčanie|Рекомендация
+services|Service health|Stav služieb|Состояние сервисов
+catalog|Application catalog|Katalóg aplikácií|Каталог приложений
+subject|Account|Účet|Учётная запись
+users|Users|Používatelia|Пользователи
+keep|Keep|Ponechať|Сохранить права
+change|Request policy change|Požiadať o zmenu politiky|Запросить изменение политики
+caveat|Snapshot at review opening. Rules still depend on context and explicit denials.|Snímka pri otvorení revízie. Pravidlá závisia od kontextu a výslovných zákazov.|Снимок на момент открытия ревизии. Доступ зависит от контекста и явных запретов.
+auditor|Security auditor|Bezpečnostný audítor|Аудитор
+policy|Policy administrator|Správca politík|Администратор политик
+it|IT administrator|Správca IS|Администратор ИС
+governance|Governance|Správa prístupu|Управление доступом
+own|My requests|Moje žiadosti|Мои заявки
+all|All|Všetky|Все
+user|User|Používateľ|Пользователь
+app|Application|Aplikácia|Приложение
+result|Result|Výsledok|Результат
+activate|Activate role|Aktivovať rolu|Активировать роль
+enter|Application entry|Vstup do aplikácie|Вход в приложение
+control|Administration|Administrácia|Администрирование
+hotel-session|Hotel session|Hotelová relácia|Сеанс отеля
+selfRole|Assigned role only|Iba pridelená rola|Только назначенная роль
+notOwner|Not the booking owner|Nie je vlastníkom rezervácie|Не владелец бронирования
+page|Page|Strana|Страница
+total|Total matches|Počet výsledkov|Всего найдено
+onPage|On this page|Na tejto strane|На этой странице
+previous|Previous|Predchádzajúca|Назад
+nextPage|Next|Ďalšia|Далее
+collection|Record list|Zoznam záznamov|Список записей
+rowRevision|Record revision|Revízia záznamu|Версия записи
+outcome|Operation outcome|Výsledok operácie|Итог операции
+conflictStatus|Conflict|Konflikt|Конфликт
+authError|Sign-in failed or session expired|Prihlásenie zlyhalo alebo relácia vypršala|Не удалось войти или срок действия сеанса истёк
+retry|Try again|Skúsiť znova|Повторить

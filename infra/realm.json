@@ -1,0 +1,401 @@
+{
+  "realm": "ais",
+  "loginTheme": "ais",
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "en",
+    "sk",
+    "ru"
+  ],
+  "defaultLocale": "en",
+  "displayName": "AIS Access \u00b7 AIS Hotel",
+  "enabled": true,
+  "sslRequired": "none",
+  "accessTokenLifespan": 180,
+  "roles": {
+    "realm": [
+      {
+        "name": "reception"
+      },
+      {
+        "name": "housekeeping"
+      },
+      {
+        "name": "finance"
+      },
+      {
+        "name": "maintenance"
+      },
+      {
+        "name": "guest"
+      },
+      {
+        "name": "manager"
+      },
+      {
+        "name": "policy"
+      },
+      {
+        "name": "auditor"
+      },
+      {
+        "name": "it"
+      },
+      {
+        "name": "demo"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "hotel",
+      "publicClient": true,
+      "redirectUris": [
+        "${ORIGIN}/hotel/"
+      ],
+      "webOrigins": [
+        "${ORIGIN}"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${ORIGIN}/hotel/"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "hotel",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "current roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "current_roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "access.token.claim": "false",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "admin",
+      "publicClient": true,
+      "redirectUris": [
+        "${ORIGIN}/admin/"
+      ],
+      "webOrigins": [
+        "${ORIGIN}"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${ORIGIN}/admin/"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "admin",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "current roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "current_roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "access.token.claim": "false",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "ais-directory",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "secret": "${DIRECTORY_SECRET}",
+      "protocol": "openid-connect"
+    }
+  ],
+  "users": [
+    {
+      "username": "reception",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "reception@example.org",
+      "firstName": "AIS",
+      "lastName": "reception",
+      "realmRoles": [
+        "reception"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "reception2",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "reception2@example.org",
+      "firstName": "AIS",
+      "lastName": "reception2",
+      "realmRoles": [
+        "reception"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "housekeeping",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "housekeeping@example.org",
+      "firstName": "AIS",
+      "lastName": "housekeeping",
+      "realmRoles": [
+        "housekeeping"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "housekeeping2",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "housekeeping2@example.org",
+      "firstName": "AIS",
+      "lastName": "housekeeping2",
+      "realmRoles": [
+        "housekeeping"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "finance",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "finance@example.org",
+      "firstName": "AIS",
+      "lastName": "finance",
+      "realmRoles": [
+        "finance"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "maintenance",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "maintenance@example.org",
+      "firstName": "AIS",
+      "lastName": "maintenance",
+      "realmRoles": [
+        "maintenance"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "guest",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "guest@example.org",
+      "firstName": "AIS",
+      "lastName": "guest",
+      "realmRoles": [
+        "guest"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "guest2",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "guest2@example.org",
+      "firstName": "AIS",
+      "lastName": "guest2",
+      "realmRoles": [
+        "guest"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "manager",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "manager@example.org",
+      "firstName": "AIS",
+      "lastName": "manager",
+      "realmRoles": [
+        "manager"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "policy",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "policy@example.org",
+      "firstName": "AIS",
+      "lastName": "policy",
+      "realmRoles": [
+        "policy"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "auditor",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "auditor@example.org",
+      "firstName": "AIS",
+      "lastName": "auditor",
+      "realmRoles": [
+        "auditor"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "it",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "it@example.org",
+      "firstName": "AIS",
+      "lastName": "it",
+      "realmRoles": [
+        "it"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "demo",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "demo@example.org",
+      "firstName": "AIS",
+      "lastName": "demo",
+      "realmRoles": [
+        "demo"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "service-account-ais-directory",
+      "enabled": true,
+      "serviceAccountClientId": "ais-directory",
+      "clientRoles": {
+        "realm-management": [
+          "view-users"
+        ]
+      }
+    },
+    {
+      "username": "duty",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "duty@example.org",
+      "firstName": "AIS",
+      "lastName": "Duty",
+      "realmRoles": [
+        "reception",
+        "housekeeping"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

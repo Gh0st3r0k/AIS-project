@@ -1,0 +1,32 @@
+secrets:
+  ca:
+    file: ${BUILD_CA_FILE:?Set BUILD_CA_FILE to the PEM CA bundle}
+services:
+  admin-web:
+    build:
+      secrets:
+      - ca
+  audit-service:
+    build:
+      secrets:
+      - ca
+  authorization-service:
+    build:
+      secrets:
+      - ca
+  hotel-api:
+    build:
+      secrets:
+      - ca
+  hotel-web:
+    build:
+      secrets:
+      - ca
+  pap-service:
+    build:
+      secrets:
+      - ca
+  pip-service:
+    build:
+      secrets:
+      - ca

@@ -1,0 +1,248 @@
+services:
+  postgres:
+    image: postgres:18.1-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      hotel_PASSWORD: ${hotel_PASSWORD:?Set hotel_PASSWORD in .env}
+      pap_PASSWORD: ${pap_PASSWORD:?Set pap_PASSWORD in .env}
+      audit_PASSWORD: ${audit_PASSWORD:?Set audit_PASSWORD in .env}
+      iam_PASSWORD: ${iam_PASSWORD:?Set iam_PASSWORD in .env}
+    volumes:
+    - aisdata:/var/lib/postgresql
+    - ./infra/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      test:
+      - CMD
+      - pg_isready
+      - -U
+      - postgres
+      - -h
+      - localhost
+      interval: 3s
+      retries: 25
+    networks:
+    - data
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.3.5
+    depends_on: &id001
+      postgres:
+        condition: service_healthy
+    command:
+    - start-dev
+    - --import-realm
+    - --spi-theme--default=ais
+    volumes:
+    - ./infra/realm.json:/opt/keycloak/data/import/ais-realm.json:ro
+    - ./infra/theme:/opt/keycloak/themes/ais:ro
+    environment:
+      ORIGIN: http://localhost:${PORT:-8080}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?Set DEMO_PASSWORD in .env}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres/iam
+      KC_DB_USERNAME: iam
+      KC_DB_PASSWORD: ${iam_PASSWORD:?Set iam_PASSWORD in .env}
+      KC_HOSTNAME: http://localhost:${PORT:-8080}/auth
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_ACCESS_LOG_ENABLED: 'false'
+      DIRECTORY_SECRET: ${DIRECTORY_SECRET:?Generate a directory client secret in .env}
+    healthcheck:
+      test:
+      - CMD
+      - bash
+      - -c
+      - 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf ''GET /auth/realms/ais/.well-known/openid-configuration HTTP/1.0\r\nHost: localhost\r\n\r\n'' >&3 && head -1 <&3
+        | grep ''200 OK'''
+      interval: 5s
+      timeout: 4s
+      retries: 36
+    networks:
+    - data
+    - iam
+  pdp-opa:
+    image: openpolicyagent/opa:1.10.1
+    command:
+    - run
+    - --server
+    - --addr=:8181
+    - /rules
+    volumes:
+    - ./policies:/rules:ro
+    networks:
+    - engine
+  hotel-api:
+    build: ./services
+    environment:
+      SERVICE: hotel-api
+      ORIGIN: http://localhost:${PORT:-8080}
+      DEMO: ${DEMO:-false}
+      DOCS: ${DOCS:-false}
+      HOTEL: ${HOTEL:?Set HOTEL in .env}
+      DATABASE_URL: postgresql+psycopg://hotel:${hotel_PASSWORD:?Set hotel_PASSWORD in .env}@postgres/hotel
+      FACTS: ${FACTS:?Set FACTS in .env}
+      SHIFT: ${SHIFT:?Set SHIFT in .env}
+    depends_on: *id001
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request;urllib.request.urlopen('http://localhost:8000/health')
+      interval: 10s
+      retries: 10
+    networks:
+    - data
+    - iam
+    - apis
+  pap-service:
+    build: ./services
+    environment:
+      SERVICE: pap-service
+      ORIGIN: http://localhost:${PORT:-8080}
+      DEMO: ${DEMO:-false}
+      DOCS: ${DOCS:-false}
+      PAP: ${PAP:?Set PAP in .env}
+      DATABASE_URL: postgresql+psycopg://pap:${pap_PASSWORD:?Set pap_PASSWORD in .env}@postgres/pap
+      SHIFT: ${SHIFT:?Set SHIFT in .env}
+      HISTORY: ${HISTORY:?Set HISTORY in .env}
+      SNAPSHOT: ${SNAPSHOT:?Set SNAPSHOT in .env}
+      DIRECTORY_SECRET: ${DIRECTORY_SECRET:?Generate a directory client secret in .env}
+    depends_on: *id001
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request;urllib.request.urlopen('http://localhost:8000/health')
+      interval: 10s
+      retries: 10
+    networks:
+    - data
+    - iam
+    - engine
+    - apis
+  authorization-service:
+    build: ./services
+    environment:
+      SERVICE: authorization-service
+      ORIGIN: http://localhost:${PORT:-8080}
+      DEMO: ${DEMO:-false}
+      DOCS: ${DOCS:-false}
+      HOTEL: ${HOTEL:?Set HOTEL in .env}
+      PAP: ${PAP:?Set PAP in .env}
+      PIP: ${PIP:?Set PIP in .env}
+      AUDIT: ${AUDIT:?Set AUDIT in .env}
+      SNAPSHOT: ${SNAPSHOT:?Set SNAPSHOT in .env}
+    depends_on: *id001
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request;urllib.request.urlopen('http://localhost:8000/health')
+      interval: 10s
+      retries: 10
+    networks:
+    - engine
+    - apis
+  pip-service:
+    build: ./services
+    environment:
+      SERVICE: pip-service
+      ORIGIN: http://localhost:${PORT:-8080}
+      DEMO: ${DEMO:-false}
+      DOCS: ${DOCS:-false}
+      PIP: ${PIP:?Set PIP in .env}
+      FACTS: ${FACTS:?Set FACTS in .env}
+    depends_on: *id001
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request;urllib.request.urlopen('http://localhost:8000/health')
+      interval: 10s
+      retries: 10
+    networks:
+    - iam
+    - apis
+  audit-service:
+    build: ./services
+    environment:
+      SERVICE: audit-service
+      ORIGIN: http://localhost:${PORT:-8080}
+      DEMO: ${DEMO:-false}
+      DOCS: ${DOCS:-false}
+      AUDIT: ${AUDIT:?Set AUDIT in .env}
+      DATABASE_URL: postgresql+psycopg://audit:${audit_PASSWORD:?Set audit_PASSWORD in .env}@postgres/audit
+      HISTORY: ${HISTORY:?Set HISTORY in .env}
+    depends_on: *id001
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request;urllib.request.urlopen('http://localhost:8000/health')
+      interval: 10s
+      retries: 10
+    networks:
+    - data
+    - apis
+  hotel-web:
+    build:
+      context: ./web
+      args:
+        APP: hotel
+    networks:
+    - edge
+  admin-web:
+    build:
+      context: ./web
+      args:
+        APP: admin
+    networks:
+    - edge
+  gateway:
+    image: nginx:1.28-alpine
+    ports:
+    - 127.0.0.1:${PORT:-8080}:80
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      pdp-opa:
+        condition: service_started
+      hotel-api:
+        condition: service_healthy
+      pap-service:
+        condition: service_healthy
+      authorization-service:
+        condition: service_healthy
+      pip-service:
+        condition: service_healthy
+      audit-service:
+        condition: service_healthy
+      hotel-web:
+        condition: service_started
+      admin-web:
+        condition: service_started
+    volumes:
+    - ./infra/gateway.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+    - edge
+    - iam
+    - apis
+volumes:
+  aisdata: {}
+networks:
+  edge:
+    internal: false
+  data:
+    internal: true
+  iam:
+    internal: true
+  engine:
+    internal: true
+  apis:
+    internal: true

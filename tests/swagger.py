@@ -25,20 +25,28 @@ with sync_playwright() as pw:
             len(paths) for paths in schema["paths"].values()
         )
         print(name, "valid")
-    actor = login(browser, "policy", "admin")
-    p.goto(origin + "/developer/pap-service/docs")
-    p.locator(".authorize").first.click()
-    p.locator(".auth-container").filter(has_text="HTTPBearer").locator(
-        "input"
-    ).first.fill(actor.headers["Authorization"].split()[1])
-    p.locator(".auth-container").filter(has_text="HTTPBearer").locator(
-        "button.authorize"
-    ).first.click()
-    p.locator(".btn-done").first.click()
-    item = p.locator(".opblock").filter(has_text="/api/pap-service/registry").first
-    item.locator(".opblock-summary").click()
-    item.locator(".try-out__btn").click()
-    with p.expect_response("**/api/pap-service/registry") as response:
-        item.locator(".execute").first.click()
-    assert response.value.status == 200
-    print("Try it out passed")
+    for service, user, client, path in [
+        ("pap-service", "policy", "admin", "registry"),
+        ("hotel-api", "reception", "hotel", "session"),
+    ]:
+        actor = login(browser, user, client)
+        endpoint = f"/api/{service}/{path}"
+        p.goto(origin + f"/developer/{service}/docs")
+        p.locator(".authorize").first.click()
+        p.locator(".auth-container").filter(has_text="HTTPBearer").locator(
+            "input"
+        ).first.fill(actor.headers["Authorization"].split()[1])
+        p.locator(".auth-container").filter(has_text="HTTPBearer").locator(
+            "button.authorize"
+        ).first.click()
+        p.locator(".btn-done").first.click()
+        item = p.locator(".opblock").filter(
+            has=p.locator(f'.opblock-summary-path[data-path="{endpoint}"]')
+        )
+        assert item.count() == 1
+        item.locator(".opblock-summary").click()
+        item.locator(".try-out__btn").click()
+        with p.expect_response("**" + endpoint) as response:
+            item.locator(".execute").first.click()
+        assert response.value.status == 200
+        print(service, "Try it out passed")

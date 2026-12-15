@@ -8,12 +8,12 @@ Run sh tests/coverage.sh in a running Compose project. Imports the application p
 
 | Service | DEMO=false | DEMO=true |
 |---|---|---|
-| hotel-api | 8/8 100% | 9/9 100% |
-| pap-service | 12/12 100% | 13/13 100% |
+| hotel-api | 9/9 100% | 10/10 100% |
+| pap-service | 14/14 100% | 15/15 100% |
 | pip-service | 2/2 100% | 2/2 100% |
 | audit-service | 4/4 100% | 4/4 100% |
 | authorization-service | 3/3 100% | 3/3 100% |
-| Total | 29/29 100% | 31/31 100% |
+| Total | 32/32 100% | 34/34 100% |
 
 Counts measure route inclusion only. The checker separately validates permission metadata and examples against Pydantic contracts. Nested evidence and some command results still use open dictionaries.
 
@@ -47,3 +47,21 @@ On ais-qa7 the inventory checked all 27 normal and 29 demo operations including 
 ## Stage 10 regression checkpoint
 Linux updated main instance pytest 15/15, including seven domain cases, seven browser cases and dictionary check across Vue files. One third-party deprecation warning. Repeated UI S1-S4, governance, policy and hotel scripts passed on the upgraded QA project with the new response schemas. Windows Docker Desktop was unavailable. No claim of platform verification outside Linux.
 Fresh ais-qa10 demo realm. python tests/roles_flow.py verified duty must activate a role, manager impersonation denied, switching to housekeeping removes booking access, and same-role coverage ends on revocation. Explicit Playwright contexts allow two tabs in one session. pytest 15/15, opa test 11/11, live Swagger Try it out and route inventory passed.
+
+## Current Linux verification matrix
+
+Use the README test order and separate QA projects. The route inventory above supersedes historical counts.
+
+| Area | Result | Evidence |
+|---|---|---|
+| Compose and runtime | Pass | ais-live config --quiet, rebuild with compose.ca.yaml, both Vue type checks and production builds, 11 running services, seven healthy checks, only 127.0.0.1:8080 published |
+| H1–H4 and translations | Pass for tested cases | python -m pytest -q tests on ais-live, 15 passed and one dependency warning. hotel_flow.py on ais-qa10 exercised occupancy, assignment and shifts. |
+| OPA, role activation and delegation | Pass | docker compose run --rm --no-deps pdp-opa test /rules, 13/13. roles_flow.py on ais-qa10 confirmed activation, same-role coverage and revocation. An approved grant on stay 102 still yielded 403 for guest and the list contained only 101. |
+| IAM and SSO | Pass | iam_flow.py on ais-qa10 removed then restored the last assigned role. Same bearer returned 200, 403, 200. Temporary provisioning client removed. session_flow.py passed deep links, denial and renewal. |
+| S1–S4 browser | Pass | ui_flows.py on ais-qa7 and ais-qa10. Repeated 30 screenshots of five screens across en/sk/ru and both themes. Rechecked a six-screen sample. policy_flow.py confirmed expected-result gate and invalid interval rejection. |
+| S3 and S4 evidence | Pass | governance_flow.py exercised scoped assignment IDs, three resolution paths, audit referral, unchanged active policy, SHA-256 match of historical bundle, unauthorized access and IT separation. |
+| Recovery and concurrency | Pass for tested cases | retry_flow.py recovered a committed write. concurrency_flow.py on ais-qa10 rejected forged fields and an unknown action with 422. Simultaneous draft edits and room edits each returned 200 and 409 with one revision increment. |
+| Swagger | Pass | tests/coverage.sh compared both modes on five services. tests/swagger.py validated five live schemas and rendered all operations. Authenticated Try it out returned 200 for PAP registry and hotel session. |
+| Normal mode | Pass | Rebuilt ais-qa9 with DEMO=false DOCS=false. normal_flow.py verified localized login, real bookings, disabled controls and internal isolation. Both flags must be set explicitly if the local .env enables them. |
+| Portability and accessibility | Partial | Linux only. Windows and exhaustive accessibility and dynamic text checks remain unverified. |
+| Dependency failures and trace | Pass | scenarios.py on ais-qa10 returned 503 without mutation during OPA and audit outages. The error trace recorded the failed OPA step followed by the audit write and a null outcome. A subsequent permit had a completed outcome. Deny had a blocked outcome. SSO, expiry, revocation, publication and rollback passed. |

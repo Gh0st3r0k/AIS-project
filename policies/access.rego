@@ -30,7 +30,7 @@ default allow := false
 allow if { not blocked; some r in matches; r.effect == "permit" }
 allow if { not blocked; grant }
 reason := "explicit" if blocked else := "temporary" if grant else := "matched" if allow else := "default"
-result := {"decision":allow,"reason":reason,"matched":[r.key | some r in matches]}
+result := {"hints":hints,"decision":allow,"reason":reason,"matched":[r.key | some r in matches]}
 
 condition("assignedShift") if { input.shift == true; input.owner == input.user }
 valid(r) if {
@@ -54,3 +54,28 @@ valid_grantee if {
  target in input.roles
  object.get(input,"active",target) == target
 }
+
+# Navigation is only a list of candidate actions. Individual records still require evaluation.
+hints contains [r.resource, r.action] if {
+ input.action == "enter"
+ allow
+ some r in input.rules
+ r.role == input.active
+ r.effect == "permit"
+ r.action in {"read","update","create","edit"}
+ valid(r)
+}
+hints contains [g.resource, g.action] if {
+ input.action == "enter"
+ allow
+ some g in input.grants
+ g.user == input.user
+ g.status == "approved"
+ g.start <= input.now
+ input.now < g.end
+ valid_grantee with input.resource as g.resource
+}
+
+# Missing ownership evidence must never unlock another guest's stay.
+condition("notOwner") if { not condition_owner }
+condition_owner if { input.owner == input.user; input.owner != "" }

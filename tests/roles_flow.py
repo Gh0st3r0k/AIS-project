@@ -70,3 +70,31 @@ with sync_playwright() as pw:
     request(m, path, body=dict(action="revoke", number=number, kind="grant"))
     request(h, task, 403)
     print("same-role temporary delegation and revocation passed")
+    guest = login(browser, "guest", "hotel")
+    applicant = login(browser, "guest", "admin")
+    request(
+        applicant,
+        path,
+        body=dict(
+            action="request",
+            reason="Verify portal ownership",
+            seconds=120,
+            id="102",
+            rule=dict(
+                resource="stay",
+                role="guest",
+                action="read",
+                effect="permit",
+                condition="always",
+            ),
+        ),
+    )
+    number = len(request(m, "pap-service/registry")["grants"])
+    request(m, path, body=dict(action="approve", number=number, kind="grant"))
+    try:
+        stays = "hotel-api/records/stay"
+        request(guest, stays + "/102", 403)
+        assert [row["id"] for row in request(guest, stays)] == ["101"]
+    finally:
+        request(m, path, body=dict(action="revoke", number=number, kind="grant"))
+    print("approved grant cannot bypass portal ownership")

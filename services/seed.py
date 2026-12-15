@@ -92,3 +92,42 @@ for role in roles:
                 effect="permit",
             )
         )
+
+# Entry is evaluated independently for each OIDC client.
+for role in roles:
+    for resource in ["control", "hotel-session"]:
+        if resource == "hotel-session" and role not in roles[:6]:
+            continue
+        bootstrap.append(
+            dict(
+                key=f"enter-{resource}-{role}",
+                role=role,
+                resource=resource,
+                action="enter",
+                condition="always",
+                effect="permit",
+            )
+        )
+bootstrap.append(
+    dict(
+        key="it-services",
+        role="it",
+        resource="control",
+        action="services",
+        condition="always",
+        effect="permit",
+    )
+)
+
+# In the guest portal, a temporary grant or a broad permit cannot defeat ownership.
+for role in roles:
+    extensions.append(
+        dict(
+            key=f"stay-owner-{role}",
+            role=role,
+            resource="stay",
+            action="read",
+            condition="notOwner",
+            effect="deny",
+        )
+    )

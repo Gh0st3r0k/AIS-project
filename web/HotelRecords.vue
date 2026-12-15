@@ -6,6 +6,7 @@ const props = defineProps<{
   page: string;
   rows: any[];
   editable: boolean;
+  creatable: boolean;
   canUpdate: boolean;
 }>();
 const emit = defineEmits<{
@@ -92,7 +93,7 @@ function save() {
         :aria-label="t('search')"
         :placeholder="t('search')"
       />
-      <button class="primary" v-if="editable" @click="openEditor()">
+      <button class="primary" v-if="creatable" @click="openEditor()">
         ＋ {{ t("create") }}
       </button>
     </header>

@@ -2,7 +2,7 @@
 
 from typing import Literal
 from pydantic import BaseModel, ConfigDict
-from governance import Review, Report
+from governance import Review, Report, Assignment, Scope
 
 
 class Facts(BaseModel):

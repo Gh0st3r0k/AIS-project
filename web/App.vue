@@ -15,7 +15,13 @@ import {
 const { kc, admin, session } = defineProps<{
   kc: Keycloak;
   admin: boolean;
-  session: { roles: string[]; active: string; demo: boolean };
+  session: {
+    roles: string[];
+    active: string;
+    demo: boolean;
+    allowed: boolean;
+    capabilities: Record<string, string[]>;
+  };
 }>();
 const { locale, t } = useI18n();
 const theme = ref(localStorage.theme || "system");
@@ -42,32 +48,26 @@ const modules = [
   "profile",
   "roster",
 ];
-const preferences: Record<string, string[]> = {
-  reception: ["booking", "room", "profile"],
-  housekeeping: ["cleaning"],
-  maintenance: ["incident"],
-  finance: ["invoice"],
-  manager: ["booking", "room", "incident", "cleaning", "roster"],
-  guest: ["stay"],
-};
-const mine = Object.keys(preferences)
-  .filter(has)
-  .flatMap((r) => preferences[r]);
-const nav = admin
-  ? inspect
-    ? [
-        "policies",
-        ...(manage ? ["requests"] : []),
-        "events",
-        "dashboard",
-        "users",
-        "reviews",
-        "reports",
-      ]
-    : has("demo")
-      ? ["demo"]
-      : ["requests"]
-  : [...new Set(mine)];
+const mine = modules.filter((module) => session.capabilities[module]?.length);
+const nav = !session.allowed
+  ? []
+  : admin
+    ? inspect
+      ? [
+          "policies",
+          ...(manage ? ["requests"] : []),
+          "events",
+          "dashboard",
+          "users",
+          "reviews",
+          "reports",
+        ]
+      : has("it")
+        ? ["dashboard"]
+        : has("demo")
+          ? ["demo"]
+          : ["requests"]
+    : [...new Set(mine)];
 const demoEnabled = ref(false);
 const page = ref(nav[0] || "denied"),
   search = ref(""),
@@ -106,19 +106,17 @@ const controls: Record<string, string[]> = {
 const rule = reactive<Record<string, string>>(
   Object.fromEntries(Object.entries(controls).map(([k, v]) => [k, v[0]])),
 );
-const editable = computed(
-  () =>
-    (has("reception") && ["booking", "room", "profile"].includes(page.value)) ||
-    (manage && ["incident", "cleaning"].includes(page.value)) ||
-    (has("finance") && page.value === "invoice"),
-);
-const canUpdate = computed(
-  () =>
-    editable.value ||
-    (page.value === "roster" && manage) ||
-    (page.value === "incident" && has("maintenance")) ||
-    (page.value === "cleaning" && has("housekeeping")),
-);
+const actions = computed(() => session.capabilities[page.value] || []);
+const historical = reactive<Record<string, any[] | null>>({});
+async function bundle(event: Event, digest: string) {
+  if (!(event.target as HTMLDetailsElement).open || digest in historical)
+    return;
+  try {
+    historical[digest] = await api("bundles/" + digest);
+  } catch {
+    historical[digest] = null;
+  }
+}
 const refresh = ref(0);
 function saveRecord(key: string, body: object, method: string) {
   run(async () => {
@@ -220,9 +218,8 @@ async function load() {
   if (!admin) rows.value = await api("records/" + page.value);
   else if (governancePages.includes(page.value)) {
     info.value = null;
-    info.value = await api("governance");
+    info.value = await api(has("it") ? "services" : "governance");
   } else if (page.value === "events") {
-    data.value = await api("registry");
     rows.value = await api("events");
   } else if (page.value === "requests" && !manage)
     rows.value = await api("workflow");
@@ -749,9 +746,12 @@ run(async () => {
             <li>{{ t(e.end?.outcome || "unknown") }}</li>
           </ol>
           <p v-for="(value, k) in e.evidence">
-            {{ t(k === "reason" ? "basis" : String(k)) }} ·
             {{
-              k === "reason"
+              t(k === "reason" ? "basis" : k === "active" ? "role" : String(k))
+            }}
+            ·
+            {{
+              (k === "reason" || k === "active") && value
                 ? t(String(value))
                 : k === "now"
                   ? date(Number(value))
@@ -760,9 +760,16 @@ run(async () => {
                     : value
             }}
           </p>
-          <details v-if="e.evidence.version">
+          <details
+            v-if="e.evidence.hash"
+            @toggle="bundle($event, e.evidence.hash)"
+          >
             <summary>{{ t("policies") }} · v{{ e.evidence.version }}</summary>
-            <p v-for="r in data.versions[e.evidence.version - 1]?.rules">
+            <p v-if="historical[e.evidence.hash] === null">
+              {{ t("unavailable") }}
+            </p>
+            <p v-else-if="!historical[e.evidence.hash]">{{ t("loading") }}</p>
+            <p v-for="r in historical[e.evidence.hash]">
               {{ r.key }} · {{ describe(r) }}
             </p>
           </details>
@@ -800,8 +807,9 @@ run(async () => {
         :key="page + refresh"
         :page="page"
         :rows="rows"
-        :editable="editable"
-        :can-update="canUpdate"
+        :editable="actions.includes('edit')"
+        :creatable="actions.includes('create')"
+        :can-update="actions.includes('update')"
         @save="saveRecord"
       />
     </fieldset>

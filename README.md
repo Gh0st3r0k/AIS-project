@@ -18,7 +18,7 @@ docker compose up --build -d
 docker compose ps
 ```
 
-Allow Keycloak to finish importing the realm before login. Open http://localhost:8080/admin/ or http://localhost:8080/hotel/. Use DEMO_PASSWORD from your private .env for all local accounts. Username equals role for policy, manager, auditor, demo, reception, housekeeping, maintenance, finance, guest and it. Additional users guest2, housekeeping2 and reception2 have different context. IT has no privileged permissions at this checkpoint. The footer switches clients via Keycloak SSO, selects EN/SK/RU and system/light/dark, and signs out globally. See [walkthrough](docs/DEMO.md).
+Allow Keycloak to finish importing the realm before login. Open http://localhost:8080/admin/ or http://localhost:8080/hotel/. Use DEMO_PASSWORD from your private .env for all local accounts. Username equals role for policy, manager, auditor, demo, reception, housekeeping, maintenance, finance, guest and it. Additional users guest2, housekeeping2 and reception2 have different context. Sign in as it for the integration catalog and health checks. Fresh realms include duty for explicit Reception or Housekeeping activation. An existing realm keeps its users on upgrade. The footer switches clients via Keycloak SSO, selects EN/SK/RU and system/light/dark, and signs out globally. See [walkthrough](docs/DEMO.md).
 
 ```mermaid
 flowchart LR
@@ -62,5 +62,6 @@ Run the following on an isolated Linux test project with a clean volume and /usr
 2. With DEMO=true DOCS=true recreate the stack. Run `docker compose run --rm --no-deps pdp-opa test /rules`, `python -m pytest -q tests`, `python tests/session_flow.py`, `sh tests/coverage.sh` and `python tests/swagger.py`.
 3. Run `python tests/scenarios.py` (interrupts OPA and audit) and `python tests/retry_flow.py` (simulated outcome transport failure).
 4. Run `python tests/ui_flows.py`, `python tests/governance_flow.py`, `python tests/policy_flow.py` and `python tests/hotel_flow.py` in order. These append fixtures, policy history and review evidence. The UI test writes screenshots under /tmp.
+5. On a disposable fresh demo project run `python tests/roles_flow.py` and `python tests/concurrency_flow.py`. Only on an isolated project with COMPOSE_PROJECT_NAME beginning with ais-qa run `python tests/iam_flow.py` separately. It stops Keycloak, provisions a temporary admin client, removes and restores the reception role, and deletes the temporary client. Never run this on a shared realm.
 
 Fresh realms import the AIS login theme and three locales. Keycloak skips imports when a realm already exists. Existing realm administrators must select ais and enable en, sk, ru in realm localization settings if the existing settings differ. See docs/codex/STATE.md for known functional limits.

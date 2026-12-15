@@ -36,7 +36,19 @@ class Report(Finding):
     evidence: dict
 
 
+class Assignment(BaseModel):
+    ids: list[str]
+    shift: bool | None
+    revision: int
+
+
+class Operations(BaseModel):
+    services: dict[str, bool]
+    catalog: dict[str, list[str]]
+
+
 class Review(BaseModel):
+    assignment: Assignment | None = None
     id: UUID
     at: float
     openedBy: str
@@ -73,7 +85,7 @@ def catalog():
     }
 
 
-def create(state, person, resource, actor):
+def create(state, person, resource, actor, assignment):
     active = state["active"]
     rules = state["versions"][active - 1]["rules"] + extensions
     grants = [
@@ -85,6 +97,7 @@ def create(state, person, resource, actor):
         id=uuid4(),
         at=time.time(),
         openedBy=actor,
+        assignment=assignment,
         subject=person,
         resource=resource,
         version=active,

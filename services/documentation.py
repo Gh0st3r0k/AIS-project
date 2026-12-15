@@ -79,6 +79,21 @@ grant = dict(
 )
 # Handler, permission, synthetic body and response. Scope descriptions are also used by the inventory check.
 metadata = {
+    "assignment_evidence": (
+        "PAP hotel integration credential",
+        dict(subject="housekeeping", resource="cleaning"),
+        dict(ids=["101"], shift=True, revision=1),
+    ),
+    "historical_rules": (
+        "Control events, scoped policy, manager or auditor",
+        None,
+        [stored],
+    ),
+    "service_status": (
+        "Control services, integration administrator only",
+        None,
+        dict(services={"hotel-api": True}, catalog={"stay": ["read"]}),
+    ),
     "health": ("Public process probe", None, ok),
     "activate": (
         "Activate only a live IAM role assigned to this subject",
@@ -88,7 +103,13 @@ metadata = {
     "session_info": (
         "Signed-in user, own identity only",
         None,
-        dict(demo=False, roles=["reception"], active="reception"),
+        dict(
+            demo=False,
+            roles=["reception"],
+            active="reception",
+            allowed=True,
+            capabilities={"booking": ["read", "update"]},
+        ),
     ),
     "edit_record": (
         "Hotel create on new, edit on numeric ID. Capacity 30 per module",

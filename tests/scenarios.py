@@ -31,6 +31,7 @@ with sync_playwright() as pw:
     assert h.request.get(origin + "/api/hotel-api/" + booking).status == 401
     assert h.request.get(origin + "/snapshot").status == 404
     assert h.request.get(origin + "/api/pap-service/snapshot").status == 404
+    outage_start = time.time()
     for dependency in ("pdp-opa", "audit-service"):
         subprocess.run(["docker", "compose", "stop", dependency], check=True)
         try:
@@ -54,6 +55,23 @@ with sync_playwright() as pw:
     hotel = h.headers.copy()
     print("SSO passed")
     manager = login(browser, "manager", "admin")
+    traces = [
+        e
+        for e in call(manager, "events")
+        if e["timestamp"] >= outage_start
+        and e["resource"] == "booking/101"
+        and e["user"] == "reception"
+    ]
+    error = next(
+        e for e in traces if e["result"] == "error" and e["action"] == "update"
+    )
+    assert error["end"] is None
+    assert error["stages"][-2]["name"] == "opa" and error["stages"][-2]["failed"]
+    assert error["stages"][-1]["name"] == "audit"
+    assert any(
+        e["result"] == "permit" and e["end"]["outcome"] == "completed" for e in traces
+    )
+    print("error trace, unknown outcome and completed permit passed")
     policy = login(browser, "policy", "admin")
     demo = login(browser, "demo", "admin")
     call(manager, "demo/false", 403, {"active": False})

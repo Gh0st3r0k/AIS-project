@@ -19,7 +19,19 @@ with sync_playwright() as pw:
     manager = login(b, "manager", "admin")
     auditor = login(b, "auditor", "admin")
     employee = login(b, "reception", "admin")
+    it = login(b, "it", "admin")
+    assert request(it, "services")["services"]["hotel-api"]
+    request(it, "governance", status=403)
     overview = request(manager, "governance")
+    snapshot = request(
+        manager, "reviews", dict(subject="housekeeping", resource="cleaning")
+    )
+    assert "101" in snapshot["assignment"]["ids"]
+    request(
+        manager,
+        "reviews/" + snapshot["id"],
+        dict(outcome="keep", justification="Task ownership confirmed"),
+    )
     assert any(
         p["username"] == "reception" and "reception" in p["roles"]
         for p in overview["users"]
@@ -62,6 +74,15 @@ with sync_playwright() as pw:
     )
     request(manager, "findings", report, 403)
     finding = request(auditor, "findings", report)
+    import hashlib, json
+
+    digest = event["evidence"]["hash"]
+    bundle = request(auditor, "bundles/" + digest)
+    assert (
+        hashlib.sha256(json.dumps(bundle, sort_keys=True).encode()).hexdigest()
+        == digest
+    )
+    request(employee, "bundles/" + digest, status=403)
     assert finding["evidence"]["id"] == event["id"]
     assert request(auditor, "governance")["reports"][-1]["finding"] == report["finding"]
     assert request(manager, "registry")["active"] == overview["version"]

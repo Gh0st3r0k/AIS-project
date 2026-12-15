@@ -19,3 +19,11 @@ The documentation flag is explicit local developer mode. It permits schema inspe
 Each included operation has a stable service-prefixed ID, a permission extension, synthetic success example and a request example when applicable. Run `sh tests/coverage.sh` to compare methods and paths and validate examples against response and request models in both modes. Run `python tests/swagger.py` with DOCS enabled to validate rendered schemas and exercise authenticated access. See docs/codex/TESTS.md for counts and remaining gaps.
 
 Hotel records use IDs 101 and above. To create a room POST /api/hotel-api/records/room/new with {"details":{"kind":"room","name":"Garden suite","capacity":2},"revision":0}. Reuse the returned ID and revision on edits. A stale revision yields 409. Booking dates use ISO calendar dates with an exclusive departure. Amounts use integer euro cents. Role-restricted lists contain only authorized rows. Reviews and findings use separate endpoints under /api/pap-service. The audit feed is bounded to the latest 100 decisions. Report evidence persists beyond that window.
+
+## Application entry and evidence
+
+Both clients use GET /api/{service}/session with the matching bearer token. The result includes current assignments, active role and OPA entry decision. Hotel capabilities are candidate actions for navigation. Every list item and mutation is evaluated separately. POST /api/{service}/session/role requires an assigned role.
+
+The integration administrator reads GET /api/pap-service/services without access to review or user records. Review creation captures the hotel revision, shift where applicable and scoped record IDs via the internal POST /assignment-evidence with the SHIFT credential. GET /api/pap-service/bundles/{digest} requires events permission. It returns the exact archived rules for a SHA-256 digest, or 404 for absent history. Grants and request context are separate evidence.
+
+The five generated APIs contain 32 operations in normal mode and 34 in demo mode. See the [inventory](codex/TESTS.md) for exclusions, checks and historic results.

@@ -33,3 +33,19 @@ test_task_delegation if {
  not result.decision with input as base with input.resource as "cleaning" with input.grants as [g]
  result.decision with input as base with input.resource as "cleaning" with input.grants as [g] with input.roles as ["housekeeping"]
 }
+test_grant_navigation_scope if {
+ enter := object.union(rule,{"resource":"hotel-session","action":"enter","condition":"always"})
+ scope := object.union(base,{"action":"enter","active":"staff","resource":"hotel-session","rules":[enter],"grants":[grant]})
+ ["room","read"] in result.hints with input as scope
+ count(result.hints)==0 with input as scope with input.now as 10
+}
+
+test_portal_ownership if {
+ broad := object.union(rule,{"resource":"stay","condition":"always"})
+ deny := object.union(broad,{"key":"ownership","effect":"deny","condition":"notOwner"})
+ temporary := object.union(grant,{"resource":"stay"})
+ portal := object.union(base,{"resource":"stay","rules":[broad,deny],"grants":[temporary]})
+ not result.decision with input as portal
+ not result.decision with input as portal with input.owner as "b"
+ result.decision with input as portal with input.owner as "a"
+}

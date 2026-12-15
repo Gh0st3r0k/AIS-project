@@ -1,25 +1,18 @@
 # Runnable checkpoint
 
-Branch feature/dynamic-authorization-prototype, base 680c104. Local changes only. EA, PDF, LICENSE and brief untouched.
-Stage 0 complete. Stage 1 partial. Stage 2 vertical slice verified. Stages 3–5 partial, see PLAN and TESTS.
-Linux cloud project ais-live uses ignored .env with DEMO=true DOCS=true and BUILD_CA_FILE set. Earlier stopped test project ais-project retained. Never reuse that older realm (missing live role mapping). No credentials in tracked files.
-Start from repository root with docker compose -f compose.yaml -f compose.ca.yaml up --build -d in this cloud or docker compose up --build -d without a TLS inspection proxy. Restart gateway after upstream recreation if Nginx retains old addresses. Use localhost:8080/admin/ and /hotel/. See README and docs/DEMO.md.
-Confirmed registry and hotel logins, SSO switching and logout, status mutations, guest filtering, outage denial, protected shift, temporary grants, lifecycle, timeline, OpenAPI inventory and Try it out. See TESTS for exact versions and gaps.
-Implementation limits:
-- One shared FastAPI image with conditional service routes. SQLAlchemy JSONB documents and idempotent initialization, no Alembic migration revisions. Single shared bridge. PEP and PAP state changes can race. Limited outcome recovery.
-- Fixed two rows per module, no creation, guest directory, assignment editing, dashboard or full department data. No explicit role activation or delegation. Entry and navigation need role-aware denial handling.
-- Editor appends one rule per draft. No in-place editing, dates, comparison or expected-result suite beyond two submit probes. Review is a note only, no IAM directory, base rights, scoped remediation or findings. Trace covers enforcement, not a simulator timeline. No deployable completeness claim.
-- Login uses stock Keycloak theme. EN/SK/RU dictionaries and themes present but not exhaustive. Developer schemas cover routes, contract detail unfinished.
-Next:
-1. Extend hotel data, PIP facts and typed mutations with tests/test_hotel.py. Preserve ownership and bounded per-row checks.
-2. Finish S1 builder, S3 review and S4 evidence workflows against PDF pages 13–14. Add scoped IAM read access and policy history links.
-3. Complete typed API examples, localized UX, readiness, tests and screenshots. Rerun tests/coverage.sh and tests/scenarios.py only on disposable demo data (stops OPA/audit).
-Checkpoint verification: pytest 8/8, Rego 6/6, live scenarios including expiry and Swagger passed. Inventory 22/22 off and 24/24 on. See TESTS for gaps. Identify checkpoint via git log -1.
+Use branch feature/dynamic-authorization-prototype. Identify the exact checkpoint with `git log -1 --oneline`. The source model, PDF, LICENSE and original brief are unchanged. Keep all existing volumes and the private .env.
 
-Stage 6 supersedes the fixed-row and append-only editor limitations above. Hotel uses up to 30 rows/module. Walk-ins lack IAM linkage. Reversible simulated statuses, shifts and reassignment are persisted. Draft editing, comparisons, dates, saved test probes and grant history exist. Next prioritize IAM and scoped review, then S4 reports. abc277d published to origin feature branch.
+This cloud runs ais-live on localhost:8080 with DEMO=true and DOCS=true. Use `docker compose -f compose.yaml -f compose.ca.yaml up --build -d` with the local BUILD_CA_FILE secret here. Without the cloud proxy use `docker compose up --build -d`. Restart gateway after upstream recreation and pdp-opa after changing mounted rules. Use /admin/, /hotel/ and /developer/. See README for normal mode, realm upgrades and test order.
 
-Stage 7 supersedes review-note limitation. Directory client configured in live and clean QA realms. New governance.py handles scoped evidence and reports. Reviews cover candidate roles/rules and grants, not an inventory of actual task assignments. Staff delegation and explicit multi-role activation remain. Next implement migrations and durable outcomes, then UI/API quality and final checks.
-Stage 8 installed migrations, segmented Docker networks, outcome retry and deep-link allowlisting. See ARCHITECTURE and TESTS. Stage 9 next. Use docs API checks and rerun browser suites.
-Stage 9 added branded login, typed responses and example checks. Fresh realm tests passed. Existing realm localization settings persist. Next run final integration and acceptance review.
-Stage 10 regression passed on Linux including repeated Playwright S1–S4, pytest 15/15. Remaining feature gaps tracked above.
-Role checkpoint adds POST session/role to both PEPs. Fresh realm user duty has two roles. Session-scoped selection is checked against live UserInfo. Tests 15 pytest, 11 Rego, route coverage 29/29 and 31/31.
+## Current implementation
+
+- H1 bookings, profiles, room occupancy, staffing and housekeeping, H2 invoices and simulated settlements, H3 incidents and H4 read-only own stays use persisted hotel state. Entry and record permissions are separate OPA decisions. Navigation hints are evaluated on session load. Reload after role or policy changes to update menus. Access checks use current IAM data on every request.
+- S1 structured drafts, probes, approval, activation and rollback. S2 scoped temporary grants and same-role task coverage. S3 scoped IAM, assignment, shift and rule evidence with justified decisions. S4 correlated traces, archived rule bundles, reports and referrals. The it role has a separate service and catalog view.
+- Alembic adopts existing JSONB state. Protected writes queue outcomes transactionally. Audit decisions precede enforcement. Missing outcomes remain unknown. Both browser APIs have authenticated Swagger checks.
+
+## Continuation
+
+1. Use a separate fresh Compose project for destructive or fixture-changing tests. Follow README and TESTS. New realm imports add duty and localized login defaults. Existing realms are preserved. Walk-in profiles have no automatic Keycloak account. The prototype bounds each module to 30 records.
+2. Next test a publication racing a hotel edit across services. tests/concurrency_flow.py covers competing drafts, competing room edits, unknown workflow actions and forged fields. Hotel revision checks and database locks do not serialize changes in IAM or PAP with a hotel commit. Read and demo shift acknowledgements are best effort.
+3. Review audit pagination in services/main.py and web/App.vue. The UI filters the latest 100 decisions. Archives start with digest capture. Never reconstruct missing history from today's policies.
+4. Finish dynamic value and accessibility review, especially credential errors and mobile forms. Inspect nested evidence contracts and status codes in services/documentation.py. Rerun tests/coverage.sh and tests/swagger.py, then check Windows Docker Desktop. No Windows verification yet.

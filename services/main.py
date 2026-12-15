@@ -131,7 +131,7 @@ def identity(token, audience):
             401,
             "unauthorized",
         )
-        groups = info.json()["current_roles"]
+        groups = info.json().get("current_roles", [])
         require(isinstance(groups, list), 401, "unauthorized")
         return claims["preferred_username"], groups
     except (httpx.HTTPError, jwt.PyJWKClientConnectionError):
@@ -343,7 +343,10 @@ if service == "authorization-service":
             q.subject.type == "user"
             and (
                 control
-                or (q.resource.type == "hotel-session" and q.action.name == "activate")
+                or (
+                    q.resource.type == "hotel-session"
+                    and q.action.name in ["activate", "enter"]
+                )
                 or (
                     q.resource.type in modules
                     and q.action.name in ["read", "update", "create", "edit"]
@@ -406,7 +409,11 @@ if service == "authorization-service":
         require(result != "error", 503, "unavailable")
         return Decision(
             decision=result == "permit",
-            context={"id": did, "revision": evidence.get("revision")},
+            context={
+                "id": did,
+                "revision": evidence.get("revision"),
+                "hints": answer.get("hints", []) if q.action.name == "enter" else [],
+            },
         )
 
     @app.post("/finish", tags=["Internal PEP"])
@@ -458,15 +465,32 @@ if service in ("hotel-api", "pap-service"):
         active: str = ""
         demo: bool
         roles: list[str]
+        allowed: bool
+        capabilities: dict[str, list[str]]
 
     @app.get(prefix + "/session", tags=["Session"])
     def session_info(auth=Depends(HTTPBearer(auto_error=False))) -> SessionInfo:
         """Return live application roles and the deployment mode for the authenticated subject."""
         require(auth, 401, "unauthorized")
-        _, groups = identity(auth.credentials, "hotel" if hotel else "admin")
+        user, groups = identity(auth.credentials, "hotel" if hotel else "admin")
         assigned = [r for r in groups if r in roles]
         preferred = selection(auth.credentials)
+        m = check(
+            (user, auth.credentials),
+            "enter",
+            "hotel-session" if hotel else "control",
+            "application",
+            True,
+        )
+        capabilities = {}
+        if m:
+            for module, action in m["hints"]:
+                if module in modules:
+                    capabilities.setdefault(module, []).append(action)
+            finish(m["id"])
         return SessionInfo(
+            allowed=bool(m),
+            capabilities=capabilities,
             demo=env["DEMO"] == "true",
             roles=assigned,
             active=assigned[0]
@@ -520,6 +544,27 @@ if service == "hotel-api":
         initial = load("hotel", c)
         domain.enrich(initial)
         save(c, "hotel", initial)
+
+    @app.post(
+        "/assignment-evidence",
+        dependencies=[scope("SHIFT")],
+        tags=["Internal governance"],
+    )
+    def assignment_evidence(value: contracts.Scope) -> contracts.Assignment:
+        """Return assignment IDs and shift context for one PAP review. Excludes contact, financial and booking details."""
+        require(value.resource in modules, 422, "invalid")
+        state = load("hotel")
+        return contracts.Assignment(
+            revision=state["revision"],
+            shift=value.subject not in state["off"]
+            if value.subject in domain.staff
+            else None,
+            ids=sorted(
+                r["id"]
+                for r in state["rows"].values()
+                if r["resource"] == value.resource and r["owner"] == value.subject
+            ),
+        )
 
     @app.post("/facts", dependencies=[scope("FACTS")], tags=["Internal PIP"])
     def facts(q: Evaluation) -> contracts.Facts:
@@ -673,16 +718,36 @@ if service == "pap-service":
         selected = (
             data["versions"][data["active"] - 1]["rules"] + extensions + bootstrap
         )
+        digest = hashlib.sha256(
+            json.dumps(selected, sort_keys=True).encode()
+        ).hexdigest()
+        with db.begin() as c:
+            save(c, "bundle-" + digest, {"rules": selected}, True)
         return dict(
             version=data["active"],
             rules=selected,
-            hash=hashlib.sha256(
-                json.dumps(selected, sort_keys=True).encode()
-            ).hexdigest(),
+            hash=digest,
             grants=[
                 {k: v for k, v in g.items() if k != "reason"} for g in data["grants"]
             ],
         )
+
+    @app.get(
+        prefix + "/bundles/{digest}", tags=["Audit"], response_model_exclude_none=True
+    )
+    def historical_rules(
+        digest: str, actor=Depends(session)
+    ) -> list[contracts.StoredRule]:
+        """Read the exact rule bundle by evaluated SHA-256 digest. Missing older snapshots return 404."""
+        m = check(actor, "events", key=digest[:64] or "unknown")
+        require(
+            len(digest) == 64 and all(ch in "0123456789abcdef" for ch in digest),
+            404,
+            "missing",
+        )
+        result = load("bundle-" + digest)
+        finish(m["id"])
+        return result["rules"]
 
     @app.get(prefix + "/registry", response_model_exclude_none=True, tags=["Policy"])
     def registry(actor=Depends(session)) -> contracts.Registry:
@@ -1012,6 +1077,27 @@ if service == "pap-service":
         m = check(actor, "governance")
         people = directory()
         data = load("registry")
+        health = service_summary()
+        health["keycloak"] = True
+        finish(m["id"])
+        return gov.Overview(
+            users=people,
+            catalog=gov.catalog(),
+            reviews=data.get("assessments", []),
+            reports=data.get("reports", []),
+            services=health,
+            version=data["active"],
+        )
+
+    @app.get(prefix + "/services", tags=["Governance"])
+    def service_status(actor=Depends(session)) -> gov.Operations:
+        """Show the integration owner the service checks and application catalog without identity or review records."""
+        m = check(actor, "services")
+        result = gov.Operations(services=service_summary(), catalog=gov.catalog())
+        finish(m["id"])
+        return result
+
+    def service_summary():
         health = {}
         for service_name in (
             "hotel-api",
@@ -1026,16 +1112,9 @@ if service == "pap-service":
             except HTTPException:
                 healthy = False
             health[service_name.split(":")[0]] = healthy
+        # The authenticated check already read PAP storage and called UserInfo.
         health.update({"pap-service": True, "keycloak": True})
-        finish(m["id"])
-        return gov.Overview(
-            users=people,
-            catalog=gov.catalog(),
-            reviews=data.get("assessments", []),
-            reports=data.get("reports", []),
-            services=health,
-            version=data["active"],
-        )
+        return health
 
     @app.post(prefix + "/reviews", tags=["Governance"])
     def open_review(value: gov.Scope, actor=Depends(session)) -> gov.Review:
@@ -1043,9 +1122,12 @@ if service == "pap-service":
         m = check(actor, "review", key=value.resource)
         person = next((x for x in directory() if x.username == value.subject), None)
         require(person and value.resource in modules, 422, "invalid")
+        assignment = remote(
+            "hotel-api", "/assignment-evidence", "SHIFT", value.model_dump()
+        )
         with db.begin() as c:
             data = load("registry", c)
-            result = gov.create(data, person, value.resource, actor[0])
+            result = gov.create(data, person, value.resource, actor[0], assignment)
             save(c, "registry", data)
             enqueue(c, m["id"])
         finish(m["id"])

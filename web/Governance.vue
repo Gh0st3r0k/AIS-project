@@ -31,7 +31,7 @@ function close(id: string) {
 <template>
   <template v-if="info">
     <template v-if="page === 'dashboard'">
-      <div class="stats">
+      <div class="stats" v-if="info.users">
         <section>
           {{ t("users") }}<b>{{ info.users.length }}</b
           >{{ t("version") }} · v{{ info.version }}
@@ -114,6 +114,15 @@ function close(id: string) {
           <p>
             {{ r.subject.roles.map((x: string) => t(x)).join(", ") }} ·
             {{ r.openedBy }}
+          </p>
+          <p v-if="r.assignment">
+            {{ t("assigned") }} ·
+            {{ r.assignment.ids.join(", ") || t("empty") }} ·
+            {{ t("revision") }} {{ r.assignment.revision }}
+            <span v-if="r.assignment.shift != null">
+              · {{ t("shift") }}
+              {{ t(r.assignment.shift ? "yes" : "no") }}</span
+            >
           </p>
           <p v-for="item in r.rules">
             {{ item.key }} · {{ t(item.role) }} · {{ t(item.action) }} ·

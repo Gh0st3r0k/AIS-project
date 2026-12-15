@@ -144,3 +144,8 @@ user|User|Používateľ|Пользователь
 app|Application|Aplikácia|Приложение
 result|Result|Výsledok|Результат
 activate|Activate role|Aktivovať rolu|Активировать роль
+enter|Application entry|Vstup do aplikácie|Вход в приложение
+control|Administration|Administrácia|Администрирование
+hotel-session|Hotel session|Hotelová relácia|Сеанс отеля
+selfRole|Assigned role only|Iba pridelená rola|Только назначенная роль
+notOwner|Not the booking owner|Nie je vlastníkom rezervácie|Не владелец бронирования

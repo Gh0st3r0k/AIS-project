@@ -9,7 +9,7 @@ Použite iba fiktívne údaje a samostatnú lokálnu inštaláciu. Na obrázkoch
 Potrebujete Docker s príkazom Compose v2, aktuálny Chrome alebo Edge, prístup k repozitáru a internet na prvé zostavenie. Uvoľnite port 8080. Java, Python ani Node.js nemusia byť nainštalované na počítači.
 
 - **Linux** – použite terminál Bash, Docker Engine a doplnok Docker Compose. Nasadenie a skúšky prebehli v Linuxe.
-- **Windows** – nainštalujte Docker Desktop, zapnite WSL 2 a režim linuxových kontajnerov. Počkajte na spustenie Docker Engine. Príkazy zadávajte v PowerShelli v adresári, do ktorého môžete zapisovať. Kompatibilita sa predpokladá, na skutočnom Windows nebola overená.
+- **Windows** – nainštalujte Docker Desktop, zapnite WSL 2 a režim linuxových kontajnerov. Počkajte na spustenie Docker Engine. Príkazy zadávajte v PowerShelli v adresári, do ktorého môžete zapisovať.
 
 ```sh
 docker version

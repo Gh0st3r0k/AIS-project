@@ -1,4 +1,4 @@
-# AIS Access a AIS Hotel – samostatný návod pre vyučujúceho
+# AIS Access a AIS Hotel
 
 AIS Hotel spracúva hotelové záznamy. AIS Access spravuje pravidlá a dočasné oprávnenia a zobrazuje rozhodnutia o prístupe. Cieľom skúšky je sledovať, ako sa pri rovnakom prihlásení zmení výsledok po zmene služby zamestnanca, oprávnenia alebo politiky.
 

@@ -20,3 +20,4 @@ Stage 6 supersedes the fixed-row and append-only editor limitations above. Hotel
 
 Stage 7 supersedes review-note limitation. Directory client configured in live and clean QA realms. New governance.py handles scoped evidence and reports. Reviews cover candidate roles/rules and grants, not an inventory of actual task assignments. Staff delegation and explicit multi-role activation remain. Next implement migrations and durable outcomes, then UI/API quality and final checks.
 Stage 8 installed migrations, segmented Docker networks, outcome retry and deep-link allowlisting. See ARCHITECTURE and TESTS. Stage 9 next. Use docs API checks and rerun browser suites.
+Stage 9 added branded login, typed responses and example checks. Fresh realm tests passed. Existing realm localization settings persist. Next run final integration and acceptance review.

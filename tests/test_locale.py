@@ -10,6 +10,6 @@ def test_translations():
         assert key not in keys
         assert all(text.strip() for text in [en, sk, ru])
         keys.add(key)
-    template = (web / "App.vue").read_text(encoding="utf-8")
+    template = "\n".join(f.read_text(encoding="utf-8") for f in web.glob("*.vue"))
     used = set(re.findall(r"""\bt\(["'](\w+)["']\)""", template))
     assert used and not used - keys

@@ -15,7 +15,7 @@ Run sh tests/coverage.sh in a running Compose project. Imports the application p
 | authorization-service | 3/3 100% | 3/3 100% |
 | Total | 27/27 100% | 29/29 100% |
 
-Counts measure route inclusion only. More specific response models, scope descriptions and per-operation examples outstanding.
+Counts measure route inclusion only. The checker separately validates permission metadata and examples against Pydantic contracts. Nested evidence and some command results still use open dictionaries.
 
 ## Stage 3 and 4 partial verification
 
@@ -40,3 +40,6 @@ python tests/ui_flows.py passed S1 publish/restore, S2 request/approval, S3 keep
 
 ## Stage 8
 Linux existing-volume upgrade to 002_outcomes confirmed with SELECT version_num FROM alembic_version in all three custom databases. The live audit DB retained 512 documents. tests/retry_flow.py on ais-qa7 simulated failure of the post-commit PEP finish call, observed the queued outcome, verified background drain and matched completed audit result. tests/session_flow.py passed live deep link to Rooms, denied reception access to audit and successful refresh with Playwright's browser clock advanced by 165 seconds. Server time and JWT verification unchanged.
+
+## Stage 9
+On ais-qa7 the inventory checked all 27 normal and 29 demo operations including body and response example validation. Live schema validation, Swagger rendering and authenticated PAP Try it out passed. Repeated tests/scenarios.py passed outages, SSO, IDOR, shift, grant expiry and revocation, publication and restoration. On fresh ais-qa9 (port 8083, both flags false), tests/normal_flow.py checked internal path isolation, absent developer docs and demo control, localized branded login and a real booking list. Three dark login screenshots reviewed. Contrast of the locale control was subsequently increased.

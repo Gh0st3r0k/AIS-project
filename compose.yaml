@@ -30,8 +30,10 @@ services:
     command:
     - start-dev
     - --import-realm
+    - --spi-theme--default=ais
     volumes:
     - ./infra/realm.json:/opt/keycloak/data/import/ais-realm.json:ro
+    - ./infra/theme:/opt/keycloak/themes/ais:ro
     environment:
       ORIGIN: http://localhost:${PORT:-8080}
       DEMO_PASSWORD: ${DEMO_PASSWORD:?Set DEMO_PASSWORD in .env}

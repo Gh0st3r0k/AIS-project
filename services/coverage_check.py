@@ -23,4 +23,23 @@ for path, methods in schema["paths"].items():
             assert operation["security"]
             assert {"401", "403", "503"} <= operation["responses"].keys()
 assert actual == expected and actual, actual ^ expected
+
+from pydantic import TypeAdapter
+
+for route in app.routes:
+    if route.name in ("docs", "schema", "docs_index"):
+        continue
+    for method in route.methods:
+        spec = schema["paths"][route.path_format][method.lower()]
+        assert spec["x-permission"] and "Required permission" in spec["description"]
+        assert spec["operationId"] == route.operation_id
+        response = spec["responses"]["200"]["content"]["application/json"]
+        TypeAdapter(route.response_model).validate_python(response["example"])
+        if route.body_field:
+            body = spec["requestBody"]["content"]["application/json"]
+            TypeAdapter(route.body_field.type_).validate_python(body["example"])
+        assert all(
+            spec["responses"][code]["description"]
+            for code in ("401", "403", "404", "409", "503")
+        )
 print(service, env["DEMO"], len(actual), len(expected))

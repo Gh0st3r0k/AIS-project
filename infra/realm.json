@@ -1,5 +1,9 @@
 {
   "realm": "ais",
+  "loginTheme": "ais",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["en", "sk", "ru"],
+  "defaultLocale": "en",
   "displayName": "AIS Access \u00b7 AIS Hotel",
   "enabled": true,
   "sslRequired": "none",

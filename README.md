@@ -53,3 +53,14 @@ For builds behind a trusted TLS inspection proxy, set BUILD_CA_FILE to the local
 Add DIRECTORY_SECRET to the existing .env using a new random 48-character hex string. Keep the existing database credentials, port and project name. Fresh installations import the read-only directory client automatically. Existing installations require one maintenance window. Back up the database, make sure no other Keycloak process uses it, then from the repository root run `python infra/upgrade_directory.py` with Python 3 and Docker Compose available. It stops this local Keycloak server, provisions a temporary service account, adds the ais-directory client with view-users only, and removes the temporary client. Confirm the removal message before continuing. If interrupted after bootstrap, remove the named temporary client in the master realm before resuming. Never import over or delete the existing realm. Run the normal build command and verify Users as manager.
 
 Application data and QA are separate. Browser suites require disposable data and DEMO=true. Never run the outage scripts against a shared installation.
+
+## Verification
+
+Run the following on an isolated Linux test project with a clean volume and /usr/bin/chromium. For a different port, export PORT consistently for Compose and Python. Use `python -m pip install -r tests/requirements.txt` in a virtual environment. Host tools are needed only for these developer tests.
+
+1. With DEMO=false DOCS=false run `python tests/normal_flow.py` on a fresh realm.
+2. With DEMO=true DOCS=true recreate the stack. Run `docker compose run --rm --no-deps pdp-opa test /rules`, `python -m pytest -q tests`, `python tests/session_flow.py`, `sh tests/coverage.sh` and `python tests/swagger.py`.
+3. Run `python tests/scenarios.py` (interrupts OPA and audit) and `python tests/retry_flow.py` (simulated outcome transport failure).
+4. Run `python tests/ui_flows.py`, `python tests/governance_flow.py`, `python tests/policy_flow.py` and `python tests/hotel_flow.py` in order. These append fixtures, policy history and review evidence. The UI test writes screenshots under /tmp.
+
+Fresh realms import the AIS login theme and three locales. Keycloak skips imports when a realm already exists. Existing realm administrators must select ais and enable en, sk, ru in realm localization settings if the existing settings differ. See docs/codex/STATE.md for known functional limits.

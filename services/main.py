@@ -8,6 +8,7 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from pydantic import model_validator, BaseModel, ConfigDict, Field
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy import create_engine, text
+import contracts
 import hotel as domain
 from seed import extensions, modules, roles, records, rules, bootstrap
 
@@ -264,7 +265,7 @@ if service == "audit-service":
         return Status()
 
     @app.get("/history", dependencies=[scope("HISTORY")], tags=["Internal audit"])
-    def history() -> list[dict]:
+    def history() -> list[contracts.Trace]:
         """Return latest 100 decisions and known operation results to PAP."""
         with db.connect() as c:
             return [
@@ -279,8 +280,13 @@ if service == "audit-service":
 
 if service == "pip-service":
 
-    @app.post("/attributes", dependencies=[scope("PIP")], tags=["Trusted context"])
-    def attributes(q: Evaluation, x_session: str = Header()) -> dict:
+    @app.post(
+        "/attributes",
+        response_model_exclude_none=True,
+        dependencies=[scope("PIP")],
+        tags=["Trusted context"],
+    )
+    def attributes(q: Evaluation, x_session: str = Header()) -> contracts.Attributes:
         """Revalidate the session and obtain current domain facts."""
         user, groups = identity(
             x_session, "admin" if q.resource.type == "control" else "hotel"
@@ -459,7 +465,7 @@ if service == "hotel-api":
         save(c, "hotel", initial)
 
     @app.post("/facts", dependencies=[scope("FACTS")], tags=["Internal PIP"])
-    def facts(q: Evaluation) -> dict:
+    def facts(q: Evaluation) -> contracts.Facts:
         """Read assignment, shift and optimistic concurrency stamp."""
         state = load("hotel")
         row = (
@@ -598,8 +604,13 @@ if service == "pap-service":
             True,
         )
 
-    @app.get("/snapshot", dependencies=[scope("SNAPSHOT")], tags=["Internal policy"])
-    def snapshot() -> dict:
+    @app.get(
+        "/snapshot",
+        response_model_exclude_none=True,
+        dependencies=[scope("SNAPSHOT")],
+        tags=["Internal policy"],
+    )
+    def snapshot() -> contracts.Snapshot:
         """Read a single committed version with current scoped grants."""
         data = load("registry")
         selected = (
@@ -616,8 +627,8 @@ if service == "pap-service":
             ],
         )
 
-    @app.get(prefix + "/registry", tags=["Policy"])
-    def registry(actor=Depends(session)) -> dict:
+    @app.get(prefix + "/registry", response_model_exclude_none=True, tags=["Policy"])
+    def registry(actor=Depends(session)) -> contracts.Registry:
         """Inspect policy history, requests and reviews."""
         m = check(actor, "registry")
         data = load("registry")
@@ -625,15 +636,15 @@ if service == "pap-service":
         return data
 
     @app.get(prefix + "/events", tags=["Audit"])
-    def events(actor=Depends(session)) -> list[dict]:
+    def events(actor=Depends(session)) -> list[contracts.Trace]:
         """Inspect most recent decisions with evidence and outcomes."""
         m = check(actor, "events")
         data = remote("audit-service", "/history", "HISTORY")
         finish(m["id"])
         return data
 
-    @app.get(prefix + "/workflow", tags=["Requests"])
-    def own(actor=Depends(session)) -> list[dict]:
+    @app.get(prefix + "/workflow", response_model_exclude_none=True, tags=["Requests"])
+    def own(actor=Depends(session)) -> list[contracts.Request]:
         """Read the current applicant's requests."""
         m = check(actor, "own")
         data = [g for g in load("registry")["grants"] if g["user"] == actor[0]]
@@ -738,8 +749,10 @@ if service == "pap-service":
         replaceKey: str = Field(default="", max_length=40)
         expected: bool | None = None
 
-    @app.post(prefix + "/workflow", tags=["Administration"])
-    def workflow(w: Workflow, actor=Depends(session)) -> dict:
+    @app.post(
+        prefix + "/workflow", response_model_exclude_none=True, tags=["Administration"]
+    )
+    def workflow(w: Workflow, actor=Depends(session)) -> contracts.WorkflowResult:
         """Submit a lifecycle transition. Numbers are one-based immutable history positions."""
         user = actor[0]
         action = w.action
@@ -1023,3 +1036,8 @@ if service == "pap-service":
             enqueue(c, m["id"])
         finish(m["id"])
         return report
+
+
+from documentation import document
+
+document(app, service)

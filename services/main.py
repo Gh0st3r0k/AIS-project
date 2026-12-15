@@ -101,7 +101,7 @@ def scope(key):
     return Depends(verify)
 
 
-def identity(token, audience):
+def verified_claims(token, audience):
     try:
         claims = jwt.decode(
             token,
@@ -109,9 +109,19 @@ def identity(token, audience):
             algorithms=["RS256"],
             audience=audience,
             issuer=env["ORIGIN"] + realm,
-            options={"require": ["exp", "sub"]},
+            options={"require": ["exp", "sub", "sid"]},
         )
         require(claims["azp"] == audience, 401, "unauthorized")
+        return claims
+    except jwt.PyJWKClientConnectionError:
+        raise HTTPException(503, "unavailable")
+    except (KeyError, jwt.PyJWTError, ValueError):
+        raise HTTPException(401, "unauthorized")
+
+
+def identity(token, audience):
+    claims = verified_claims(token, audience)
+    try:
         info = client.get(
             iam + "userinfo", headers={"Authorization": "Bearer " + token}
         )
@@ -294,12 +304,22 @@ if service == "pip-service":
         require(user == q.subject.id)
         facts = (
             {}
-            if q.resource.type == "control"
+            if q.resource.type in ("control", "hotel-session")
             else remote("hotel-api", "/facts", "FACTS", q.model_dump())
+        )
+        assigned = [r for r in groups if r in roles]
+        preferred = q.context.get("selection")
+        active = (
+            assigned[0]
+            if len(assigned) == 1
+            else preferred
+            if preferred in assigned
+            else ""
         )
         return dict(
             user=user,
-            roles=groups,
+            roles=assigned,
+            active=active,
             now=time.time(),
             resource=q.resource.type,
             id=q.resource.id,
@@ -323,6 +343,7 @@ if service == "authorization-service":
             q.subject.type == "user"
             and (
                 control
+                or (q.resource.type == "hotel-session" and q.action.name == "activate")
                 or (
                     q.resource.type in modules
                     and q.action.name in ["read", "update", "create", "edit"]
@@ -350,7 +371,7 @@ if service == "authorization-service":
                         {
                             k: v
                             for k, v in facts.items()
-                            if k in ["shift", "revision", "now"]
+                            if k in ["shift", "revision", "now", "active"]
                         }
                     )
                 elif name == "pap":
@@ -406,7 +427,35 @@ if service in ("hotel-api", "pap-service"):
             0
         ], auth.credentials
 
+    def scope_key(token):
+        # Called only after identity verifies signature, live status and required claims.
+        sid = verified_claims(token, "hotel" if hotel else "admin")["sid"]
+        return "selection-" + hashlib.sha256(sid.encode()).hexdigest()
+
+    def selection(token):
+        with db.connect() as c:
+            return c.execute(
+                text("select body->>'role' from documents where id=:key"),
+                dict(key=scope_key(token)),
+            ).scalar()
+
+    class Activation(Model):
+        role: str = Field(pattern=r"^[a-z]{2,20}$")
+
+    @app.post(prefix + "/session/role", tags=["Session"])
+    def activate(value: Activation, actor=Depends(session)) -> Status:
+        """Activate one assigned role for this application's current SSO session. PIP verifies live membership. Other roles' explicit denials remain in force."""
+        m = check(
+            actor, "activate", "hotel-session" if hotel else "control", value.role
+        )
+        with db.begin() as c:
+            save(c, scope_key(actor[1]), dict(role=value.role, at=time.time()))
+            enqueue(c, m["id"])
+        finish(m["id"])
+        return Status()
+
     class SessionInfo(Model):
+        active: str = ""
         demo: bool
         roles: list[str]
 
@@ -415,8 +464,16 @@ if service in ("hotel-api", "pap-service"):
         """Return live application roles and the deployment mode for the authenticated subject."""
         require(auth, 401, "unauthorized")
         _, groups = identity(auth.credentials, "hotel" if hotel else "admin")
+        assigned = [r for r in groups if r in roles]
+        preferred = selection(auth.credentials)
         return SessionInfo(
-            demo=env["DEMO"] == "true", roles=[r for r in groups if r in roles]
+            demo=env["DEMO"] == "true",
+            roles=assigned,
+            active=assigned[0]
+            if len(assigned) == 1
+            else preferred
+            if preferred in assigned
+            else "",
         )
 
     def finish(did, outcome="completed"):
@@ -443,7 +500,7 @@ if service in ("hotel-api", "pap-service"):
             subject=dict(type="user", id=user),
             resource=dict(type=resource, id=key),
             action=dict(name=action),
-            context=dict(at=time.time()),
+            context=dict(at=time.time(), selection=selection(token)),
         )
         answer = remote(
             "authorization-service", "/access/v1/evaluation", credential, payload, token

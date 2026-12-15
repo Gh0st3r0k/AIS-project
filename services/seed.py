@@ -79,3 +79,16 @@ extensions = rules[extension_start:]
 del rules[extension_start:]
 for rule in extensions:
     rule["key"] = "hotel-" + rule["key"]
+
+for role in roles:
+    for resource in ["hotel-session", "control"]:
+        bootstrap.append(
+            dict(
+                key=f"activate-{resource}-{role}",
+                role=role,
+                resource=resource,
+                action="activate",
+                condition="selfRole",
+                effect="permit",
+            )
+        )

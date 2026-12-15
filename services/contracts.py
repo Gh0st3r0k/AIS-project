@@ -12,6 +12,7 @@ class Facts(BaseModel):
 
 
 class Attributes(BaseModel):
+    active: str = ""
     user: str
     roles: list[str]
     now: float

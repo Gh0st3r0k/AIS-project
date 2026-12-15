@@ -24,3 +24,9 @@ Use the version history disclosure to edit an existing rule, or add a new rule t
 Open Users to confirm current IAM roles. In Access reviews as manager choose reception and Bookings and create a review. Expand its snapshot of candidate rules and grants. This list cannot predict access outside the evaluated context. Record a justification and choose Keep, Request policy change or Revoke. Revocation needs the number of a current approved grant in scope. Refresh the employee's request list. Change produces a referral without silently rewriting the policy.
 
 As auditor open Audit logs, filter the last 100 decisions by application, user, action, result or period. Inspect timeline steps and the historical rule version. Compare the decision to the operation outcome. Unknown means the final signal has not been recorded. Attach a finding with a recommendation and refer it to Policies or Access reviews. Open Audit reports to see the preserved evidence. Verify current permissions are unchanged.
+
+## Assigned roles and shift cover
+
+On a fresh demo realm sign in to AIS Hotel as duty. Select Reception to see bookings. Use the footer selector to activate Housekeeping. Bookings are no longer available to that role. The selection applies to one application in one Keycloak session. A single assigned role is used automatically. Explicit denials across assigned roles still apply.
+
+As housekeeping request read access for cleaning task 102 in AIS Access. Approve with manager and refresh Cleaning in AIS Hotel. Revoke the grant and refresh again. Temporary cover of cleaning and incident tasks requires the corresponding active employment role. Roles and grant state are checked at decision time.

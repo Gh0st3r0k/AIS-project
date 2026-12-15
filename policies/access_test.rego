@@ -23,3 +23,13 @@ test_revocation if {
  revoked := object.union(grant,{"status":"revoked"})
  not result.decision with input as base with input.grants as [revoked]
 }
+test_inactive_role if { not result.decision with input as base with input.shift as true with input.active as "guest" }
+test_inactive_deny_still_blocks if {
+ deny := object.union(rule,{"effect":"deny","role":"other"})
+ not result.decision with input as base with input.shift as true with input.active as "staff" with input.roles as ["staff","other"] with input.rules as [rule,deny]
+}
+test_task_delegation if {
+ g := object.union(grant,{"resource":"cleaning"})
+ not result.decision with input as base with input.resource as "cleaning" with input.grants as [g]
+ result.decision with input as base with input.resource as "cleaning" with input.grants as [g] with input.roles as ["housekeeping"]
+}

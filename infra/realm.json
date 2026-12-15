@@ -2,7 +2,11 @@
   "realm": "ais",
   "loginTheme": "ais",
   "internationalizationEnabled": true,
-  "supportedLocales": ["en", "sk", "ru"],
+  "supportedLocales": [
+    "en",
+    "sk",
+    "ru"
+  ],
   "defaultLocale": "en",
   "displayName": "AIS Access \u00b7 AIS Hotel",
   "enabled": true,
@@ -373,6 +377,25 @@
           "view-users"
         ]
       }
+    },
+    {
+      "username": "duty",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "duty@example.org",
+      "firstName": "AIS",
+      "lastName": "Duty",
+      "realmRoles": [
+        "reception",
+        "housekeeping"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
     }
   ]
 }

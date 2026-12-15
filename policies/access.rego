@@ -8,6 +8,7 @@ condition("assigned") if { input.owner == input.user }
 matches contains r if {
  some r in input.rules
  r.role in input.roles
+ role_scope(r)
  r.resource == input.resource
  r.action == input.action
  condition(r.condition)
@@ -16,6 +17,7 @@ matches contains r if {
 blocked if { some r in matches; r.effect == "deny" }
 grant if {
  some g in input.grants
+ valid_grantee
  g.user == input.user
  g.resource == input.resource
  g.id == input.id
@@ -34,4 +36,21 @@ condition("assignedShift") if { input.shift == true; input.owner == input.user }
 valid(r) if {
  object.get(r,"validFrom",0) <= object.get(input,"now",0)
  object.get(input,"now",0) < object.get(r,"validUntil",253402300800)
+}
+
+# A role can be activated only when UserInfo still contains the requested role.
+condition("selfRole") if { input.id in input.roles }
+role_scope(r) if { r.effect == "deny" }
+role_scope(r) if { r.action == "activate"; input.id == r.role }
+role_scope(r) if { r.action != "activate"; r.role == object.get(input,"active",r.role) }
+
+delegation_role := {"cleaning":"housekeeping","incident":"maintenance"}
+valid_grantee if {
+ not delegation_role[input.resource]
+ object.get(input,"active","single") != ""
+}
+valid_grantee if {
+ target := delegation_role[input.resource]
+ target in input.roles
+ object.get(input,"active",target) == target
 }

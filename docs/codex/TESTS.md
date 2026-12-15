@@ -8,12 +8,12 @@ Run sh tests/coverage.sh in a running Compose project. Imports the application p
 
 | Service | DEMO=false | DEMO=true |
 |---|---|---|
-| hotel-api | 7/7 100% | 8/8 100% |
-| pap-service | 11/11 100% | 12/12 100% |
+| hotel-api | 8/8 100% | 9/9 100% |
+| pap-service | 12/12 100% | 13/13 100% |
 | pip-service | 2/2 100% | 2/2 100% |
 | audit-service | 4/4 100% | 4/4 100% |
 | authorization-service | 3/3 100% | 3/3 100% |
-| Total | 27/27 100% | 29/29 100% |
+| Total | 29/29 100% | 31/31 100% |
 
 Counts measure route inclusion only. The checker separately validates permission metadata and examples against Pydantic contracts. Nested evidence and some command results still use open dictionaries.
 
@@ -46,3 +46,4 @@ On ais-qa7 the inventory checked all 27 normal and 29 demo operations including 
 
 ## Stage 10 regression checkpoint
 Linux updated main instance pytest 15/15, including seven domain cases, seven browser cases and dictionary check across Vue files. One third-party deprecation warning. Repeated UI S1-S4, governance, policy and hotel scripts passed on the upgraded QA project with the new response schemas. Windows Docker Desktop was unavailable. No claim of platform verification outside Linux.
+Fresh ais-qa10 demo realm. python tests/roles_flow.py verified duty must activate a role, manager impersonation denied, switching to housekeeping removes booking access, and same-role coverage ends on revocation. Explicit Playwright contexts allow two tabs in one session. pytest 15/15, opa test 11/11, live Swagger Try it out and route inventory passed.

@@ -38,6 +38,12 @@ async function start() {
     void kc
       .updateToken(30)
       .catch(() => kc.login({ redirectUri: location.origin + base }));
-  createApp(App, { kc, admin }).use(i18n).mount("#app");
+  const endpoint = admin ? "pap-service" : "hotel-api";
+  const response = await fetch("/api/" + endpoint + "/session", {
+    headers: { Authorization: "Bearer " + kc.token },
+  });
+  if (!response.ok) throw Error();
+  const session = await response.json();
+  createApp(App, { kc, admin, session }).use(i18n).mount("#app");
 }
 start().catch(() => (document.body.textContent = messages[locale].unavailable));

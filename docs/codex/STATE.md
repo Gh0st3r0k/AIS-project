@@ -22,3 +22,4 @@ Stage 7 supersedes review-note limitation. Directory client configured in live a
 Stage 8 installed migrations, segmented Docker networks, outcome retry and deep-link allowlisting. See ARCHITECTURE and TESTS. Stage 9 next. Use docs API checks and rerun browser suites.
 Stage 9 added branded login, typed responses and example checks. Fresh realm tests passed. Existing realm localization settings persist. Next run final integration and acceptance review.
 Stage 10 regression passed on Linux including repeated Playwright S1–S4, pytest 15/15. Remaining feature gaps tracked above.
+Role checkpoint adds POST session/role to both PEPs. Fresh realm user duty has two roles. Session-scoped selection is checked against live UserInfo. Tests 15 pytest, 11 Rego, route coverage 29/29 and 31/31.

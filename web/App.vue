@@ -12,7 +12,11 @@ import {
   ArrowLeftRight,
   Search,
 } from "lucide-vue-next";
-const { kc, admin } = defineProps<{ kc: Keycloak; admin: boolean }>();
+const { kc, admin, session } = defineProps<{
+  kc: Keycloak;
+  admin: boolean;
+  session: { roles: string[]; active: string; demo: boolean };
+}>();
 const { locale, t } = useI18n();
 const theme = ref(localStorage.theme || "system");
 watch(
@@ -24,7 +28,7 @@ watch(
   (v) => (localStorage.locale = document.documentElement.lang = v),
   { immediate: true },
 );
-const has = (r: string) => kc.hasRealmRole(r);
+const has = (r: string) => session.active === r;
 const manage = has("manager"),
   author = has("policy"),
   inspect = manage || author || has("auditor");
@@ -335,6 +339,12 @@ function navigate(name: string) {
   search.value = "";
   run(load);
 }
+function switchRole(role: string) {
+  run(async () => {
+    await api("session/role", { role });
+    location.replace(locationOrigin());
+  });
+}
 function locationOrigin() {
   return location.origin + import.meta.env.BASE_URL;
 }
@@ -349,7 +359,11 @@ run(async () => {
     page.value = nav.includes(destination) ? destination : "denied";
   if (page.value !== "denied")
     history.replaceState(null, "", base + page.value);
-  demoEnabled.value = (await api("session")).demo;
+  demoEnabled.value = session.demo;
+  if (!session.active) {
+    page.value = "activate";
+    return;
+  }
   if (page.value === "demo" && !demoEnabled.value) throw Error(t("denied"));
   await load();
 });
@@ -371,6 +385,16 @@ run(async () => {
       </button>
     </nav>
     <footer>
+      <label v-if="session.roles.length > 1"
+        >{{ t("activate") }}
+        <select
+          :value="session.active"
+          @change="switchRole(($event.target as HTMLSelectElement).value)"
+        >
+          <option disabled value="">—</option>
+          <option v-for="r in session.roles" :value="r">{{ t(r) }}</option>
+        </select></label
+      >
       <a :href="admin ? '/hotel/' : '/admin/'"
         ><ArrowLeftRight :size="16" />
         {{ admin ? "AIS Hotel" : "AIS Access" }}</a
@@ -415,6 +439,12 @@ run(async () => {
     <p v-if="busy">{{ t("loading") }}</p>
     <p v-if="notice">{{ notice }}</p>
     <fieldset :disabled="busy">
+      <section v-if="page === 'activate'">
+        <button v-for="r in session.roles" @click="switchRole(r)">
+          {{ t(r) }}
+        </button>
+        <p v-if="!session.roles.length">{{ t("denied") }}</p>
+      </section>
       <template v-if="page === 'policies' || page === 'requests'">
         <section v-if="(page === 'requests' && !manage) || edit">
           <label
@@ -766,7 +796,7 @@ run(async () => {
         </details>
       </section>
       <HotelRecords
-        v-else-if="!admin && page !== 'denied'"
+        v-else-if="!admin && page !== 'denied' && page !== 'activate'"
         :key="page + refresh"
         :page="page"
         :rows="rows"

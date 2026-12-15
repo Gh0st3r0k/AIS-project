@@ -9,7 +9,7 @@ origin = "http://localhost:" + os.getenv("PORT", "8080")
 
 
 def login(browser, user, app):
-    p = browser.new_page(viewport=dict(width=1200, height=820))
+    p = browser.new_context(viewport=dict(width=1200, height=820)).new_page()
     p.set_default_timeout(12000)
     p.headers = {}
     p.on(
@@ -29,7 +29,7 @@ def login(browser, user, app):
     p.locator("#username").fill(user)
     p.locator("#password").fill(password)
     p.locator("#kc-login").click()
-    p.wait_for_timeout(1800)
+    p.locator("fieldset:enabled").wait_for()
     print(p.locator("body").inner_text()[:170])
     return p
 

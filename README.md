@@ -61,150 +61,224 @@ Pre každú osobu otvorte samostatný profil prehliadača. Dve karty rovnakého 
 
 Hotelové účty môžu po prepnutí do AIS Access podať žiadosť cez "Requests". Vedúci v tejto časti rozhoduje o žiadostiach. V staršej databáze môžu chýbať nové účty, preto odporúčame čistú inštaláciu.
 
-## 3. Poradie skúšok
+## 3. Ako overiť dynamickú autorizáciu
 
-**Krátka ukážka (10–15 minút po spustení)** – TC-01, TC-06, TC-07 a otvorenie rozhodnutia v TC-09. Vopred otvorte profily reception, demo, manager, policy a auditor. Obnovte službu aj politiku.
+**Prihlásenie (autentifikácia)** overuje totožnosť v Keycloak. **Autorizácia** rozhoduje pri každej požiadavke, či prihlásená osoba smie vykonať konkrétnu operáciu. V týchto skúškach zmeníme vždy jednu podmienku. Sledujte, ako sa zmení prístup toho istého účtu k tomu istému záznamu bez ďalšieho zadávania hesla.
 
-**Úplné overenie** – TC-01 až TC-10 v poradí. Po zmene údajov v jednom profile znova vyberte položku ponuky v druhom. Zoznamy sa neobnovujú automaticky. V TC-06 a TC-07 nesmie zostať ďalšie aktívne povolenie ani zákaz z predchádzajúcich pokusov. TC-09 využíva zaznamenané odmietnutie z TC-06 alebo TC-07.
+**Pred každým testom** otvorte pre každý uvedený účet samostatný profil prehliadača. Názov pred každým krokom je presné prihlasovacie meno. Pri zmene osoby prejdite do jej profilu a pôvodný nechajte prihlásený. Používajte anglické rozhranie EN, prázdne vyhľadávanie a izolované skúšobné údaje. Všetky číselné ID platia pre pôvodné údaje. Pred ďalším testom vždy vykonajte obnovu, aj keď skúšku prerušíte.
 
-PEP je miesto kontroly v aplikácii, PIP získava dôveryhodné údaje, PAP poskytuje verziu pravidiel a OPA ako PDP rozhoduje. Keycloak overuje totožnosť. Výsledok operácie zaznamenáva audit. "Permit" znamená povolenie, "Deny" odmietnutie a "Error" chybu vyhodnotenia. Samotné povolenie ešte nepotvrdzuje úspešný zápis.
+| Kde pracovať | Adresa |
+|---|---|
+| Hotel | http://localhost:8080/hotel/ |
+| Access | http://localhost:8080/admin/ |
+| Swagger | http://localhost:8080/developer/ |
 
-## TC-01 – Prihlásenie a spoločná relácia
+**Čo je dôkazom.** Samotná zmena ponuky nestačí. Zopakujte čítanie alebo zápis a porovnajte výsledky. Detail záznamu vracia 200 pri povolení, 403 pri zamietnutí a 401 pri neplatnom prihlásení. Zoznam môže vrátiť 200 aj s textom "No visible records", pretože obsahuje len povolené položky. Stará karta môže na obrazovke zostať až do ďalšej požiadavky. Kliknutím na príslušnú položku ponuky načítate aktuálne údaje. Chyba 409 označuje konflikt, 503 nedostupnosť služby. Ani jedna z nich nedokazuje očakávaný zákaz.
 
-**Cieľ a komponenty.** Overiť jednotné prihlásenie cez Keycloak, oba klienty OIDC a kontrolu vstupu. **Účet, podmienky a údaje.** Nový profil, reception v službe, lokálne heslo.
+**Krátka ukážka (10–15 minút)** – TC-03 a TC-09 spolu, potom TC-06 a TC-07. Vopred otvorte profily finance, manager, auditor, reception, demo a policy. **Úplné overenie** – TC-01 až TC-10. V TC-03 si odložte identifikátor odmietnutia pre TC-09. Testy TC-04 a TC-07 menia pravidlá pre celú rolu, preto ich nevykonávajte súbežne.
 
-1. Otvorte AIS Hotel. Do "Username or email" zadajte reception, do "Password" vložte lokálne heslo a stlačte "Sign In". Má sa zobraziť "Bookings" s rezerváciami 101 a 102.
-2. Vľavo dole kliknite na "AIS Access". Bez ďalšieho hesla sa otvorí "Requests". Cez "AIS Hotel" sa vráťte do hotela.
-3. V spodnej časti postupne zvoľte SK, RU a EN, potom "Dark", "Light" a "System". Ponuka sa preloží a farebná schéma sa zmení. Po obnovení stránky zostane výber uložený. Klávesom Tab prejdite na ďalší ovládací prvok, ktorého obrys sa zvýrazní.
-4. Kliknite na ikonu "Sign out" pri mene. Pri ďalšom otvorení oboch aplikácií v tomto profile sa vyžaduje prihlásenie.
+### Pomôcka pre Swagger pri TC-01 a TC-05
 
-**Úspech.** Prepnutie nežiada heslo, po odhlásení nefunguje pôvodná relácia. **Výsledok vývojára.** Prepnutie, zneplatnenie relácie, jazyky a témy overené v prehliadači. **Obnova.** Prihláste reception, nastavte EN a "System".
+1. **duty (TC-01) alebo guest (TC-05) · Hotel** – po prihlásení a prípadnej aktivácii roly stlačte F12 → "Network". Znova kliknite na "Bookings" alebo "My stays". Pri požiadavke GET s cestou /api/hotel-api/records/booking alebo /api/hotel-api/records/stay otvorte "Headers" → "Request Headers" → "Authorization". Skopírujte iba hodnotu za slovom Bearer bez medzery.
+2. **Ten istý účet duty alebo guest · Swagger** – v druhej karte toho istého profilu otvorte "hotel-api" → "Authorize". Do "HTTPBearer" vložte token bez predpony, potvrďte "Authorize" a "Close". Nepoužívajte X-Service ani token z Access.
+3. **duty alebo guest · Swagger** – rozbaľte **GET /api/hotel-api/records/{module}/{key}** → "Try it out". Vyplňte "module" a "key" podľa testu. Pri každom opakovaní stlačte "Execute" a čítajte skutočný kód v "Server response". Pri neočakávanom 401 obnovte token z Hotela a zopakujte porovnanie. Nezamieňajte vypršanie tokenu so zmenou práv.
+4. **duty alebo guest · Swagger** – až po dokončení scenára zvoľte "Authorize" → "Logout", zatvorte kartu a vymažte schránku. Token je tajný. Neposielajte ho ani nefotografujte hlavičky či vygenerovaný príkaz curl.
+
+![12 Vyplnenie parametrov pre účet guest pred vykonaním](docs/assets/demonstration/12-swagger.png)
+
+## TC-01 – Aktívna rola a platnosť relácie
+
+**Prihláste sa:** `duty` → Hotel. Jeden účet, jeden profil, nová relácia.
+**Cieľ a komponenty:** Keycloak, aktivácia pridelenej roly, PIP a OPA. Pri čítaní rezervácie 101 odlíšte zmenu roly od ukončenia relácie.
+
+1. **duty · Hotel** – do "Username or email" zadajte duty, do "Password" lokálne heslo a stlačte "Sign In". Na obrazovke "Activate role" vyberte "Reception". Ak už je rola aktívna, použite výber vľavo dole.
+2. **duty · Swagger** – podľa pomôcky nastavte "module" = booking a "key" = 101. "Execute" → **200**, údaje rezervácie.
+3. **duty · Hotel → Swagger** – v dolnom výbere "Activate role" prepnite na "Housekeeping". V Hoteli sa zobrazí "Cleaning". V pôvodnej karte Swagger zopakujte tú istú požiadavku bez zmeny tokenu → **403**.
+4. **duty · Hotel → Swagger** – prepnite späť na "Reception". Rovnaké "Execute" → **200**.
+5. **duty · Hotel → Swagger** – kliknite na "Sign out" pri mene v Hoteli. Na stránke sa objaví prihlásenie. Ihneď zopakujte požiadavku so starým tokenom v Swaggeri → **401**.
+
+**Úspech:** 200 → 403 → 200 počas jednej relácie, až po odhlásení 401. **Overenie vývojára:** prehliadač a priame API potvrdili túto postupnosť. **Obnova:** duty sa odhlási aj zo Swaggera podľa pomôcky.
 
 ![01 Prihlásenie](docs/assets/demonstration/01-login.png)
-![02 Prepínač v hoteli](docs/assets/demonstration/02-hotel.png)
-![03 Prechod do AIS Access](docs/assets/demonstration/03-access.png)
 
-## TC-02 – H1: hosť, rezervácia a obsadenosť
+## TC-02 – H1: rovnaká rola, rozdielna pracovná služba
 
-**Cieľ a komponenty.** Prepojiť rezerváciu s izbou a overiť uloženie stavu v hotelovom systéme cez PEP a PostgreSQL. **Účet, podmienky a údaje.** AIS Hotel, reception v službe, nový hosť Livia Test a nová izba Danube 401.
+**Prihláste sa:** `reception2` → Hotel, `manager` → Hotel, `reception` → Hotel v troch profiloch.
+**Cieľ a komponenty:** PIP načíta službu konkrétneho zamestnanca, OPA vyhodnotí čítanie "Bookings". Pred skúškou je reception v službe a reception2 mimo služby. Oba účty majú rolu Reception a nemajú dočasné povolenie.
 
-1. "Guest profiles" → "＋ Create". Do "Name" zadajte Livia Test, do "Email (example.org)" zadajte livia.test@example.org. Stlačte "Save". Na karte si poznačte číslo za #. Pri opakovaní použite inú adresu v doméne example.org.
-2. "Rooms" → "＋ Create". Zadajte "Name" Danube 401 a "Capacity" 2. Po "Save" skontrolujte "Available" a poznačte si ID izby. Číslo v názve nie je ID. Pri opakovaní zvoľte nový názov.
-3. "Bookings" → "＋ Create". Zadajte získané "Guest ID" a "Room ID" bez znaku #. V kalendári zvoľte "Arrival" 7. mája 2032 a "Departure" 10. mája 2032. Kliknite na "Save". Očakávajte "Reserved". Na čistej inštalácii sú obe nové ID zvyčajne 103.
-4. Pri novej rezervácii stlačte "Checked in". V "Rooms" má byť príslušná izba "Occupied". Vráťte sa do "Bookings", stlačte "Checked out" a v "Rooms" overte "Available".
-5. Pri väčšom počte záznamov zadajte Danube do "Search" v "Rooms" a potvrďte tlačidlom "Search". "Total matches" počíta viditeľné výsledky, "Next" a "Previous" menia stranu. Prázdne hľadanie zobrazí celý povolený zoznam.
+1. **reception · Hotel** – otvorte "Bookings". Vidíte #101 a #102. Cez "AIS Access" prejdite do "Requests" a cez "AIS Hotel" sa vráťte bez nového hesla. Tento profil ponechajte ako kontrolný.
+2. **reception2 · Hotel** – kliknite na "Bookings". Očakávajte "No visible records".
+3. **manager · Hotel** – otvorte "Staff shifts". Nájdite riadok **reception2** (#102) a kliknite na "On shift". Na karte sa zobrazí nový stav a tlačidlo "End shift".
+4. **reception2 · Hotel** – bez odhlásenia znova kliknite na "Bookings". Teraz vidíte #101 a #102. Číslo smeny #102 neurčuje číslo povolenej rezervácie.
+5. **manager · Hotel** – v "Staff shifts" pri reception2 stlačte "End shift".
+6. **reception2 · Hotel** – po novom kliknutí na "Bookings" je zoznam opäť prázdny.
+7. **reception · Hotel** – obnovte "Bookings". Obe rezervácie zostali viditeľné.
 
-**Úspech.** Izba je obsadená iba počas pobytu. **Výsledok vývojára.** V prehliadači prešli vytvorenie aj oba prechody, API odmietlo prekrývajúci sa termín. Overené aj stránkovanie 31 izieb. **Obnova.** Odchod uvoľní izbu. Nové záznamy zostávajú v histórii, profil automaticky nevytvára účet Keycloak.
+**Úspech:** zmenili sa práva iba zamestnanca reception2. **Overenie vývojára:** detail booking/101 pre reception2 vrátil 403 → 200 → 403. **Obnova:** manager ponechá reception2 mimo služby a reception v službe.
 
-![04 Formulár rezervácie](docs/assets/demonstration/04-booking.png)
+![02 Rezervácie účtu reception](docs/assets/demonstration/02-hotel.png)
+![03 Prepnutie do Access cez SSO](docs/assets/demonstration/03-access.png)
 
-## TC-03 – H2: simulácia platby
+## TC-03 – H2: pokus o platbu zo starej obrazovky
 
-**Cieľ a komponenty.** Overiť účtovníctvo, PEP a uloženie stavu faktúry. **Účet, podmienky a údaje.** AIS Hotel, finance, faktúra 101 v stave "Unpaid", suma 145 EUR.
+**Prihláste sa:** `finance` → Hotel a `manager` → Hotel.
+**Cieľ a komponenty:** overiť, že hotelový PEP pred zápisom znova vyžiada rozhodnutie OPA. Faktúra #101 je "Unpaid", finance je v službe. Platba je simulovaná.
 
-1. Otvorte "Invoices" a nájdite #101. Porovnajte "Booking ID" s rezerváciou 101.
-2. Kliknite na "Paid". Na karte sa zobrazí "Paid" a ponúkne sa opačná operácia "Unpaid". Obnovte stránku, stav má zostať uložený.
-3. V profile reception skontrolujte, že "Invoices" nie je medzi položkami recepcie. Priamu kontrolu servera ukazuje TC-05.
+1. **finance · Hotel** – otvorte "Invoices". Na #101 nájdite tlačidlo "Paid". **Neobnovujte túto stránku** a zatiaľ na tlačidlo neklikajte.
+2. **manager · Hotel** – v "Staff shifts" pri finance (#106) kliknite na "End shift".
+3. **finance · Hotel** – na pôvodnej karte #101 stlačte "Paid". Očakávajte "Access denied" a identifikátor rozhodnutia. Zapíšte si jeho UUID pre TC-09. Potom kliknite na "Invoices". Zoznam má byť prázdny.
+4. **manager · Hotel** – pri finance v "Staff shifts" kliknite na "On shift".
+5. **finance · Hotel** – znova vyberte "Invoices". #101 musí byť stále "Unpaid". Stlačte "Paid" a overte, že rovnaká operácia už prešla a stav je "Paid".
+6. **finance · Hotel** – pri #101 stlačte "Unpaid" a overte pôvodný stav.
 
-**Úspech.** Stav sa uloží bez skutočnej platby. **Výsledok vývojára.** Oba prechody úspešne vykonané cez UI a overené čítaním API. **Obnova.** Ako finance stlačte "Unpaid" pri tej istej faktúre.
+**Úspech:** viditeľné tlačidlo neumožnilo zápis po skončení služby. **Overenie vývojára:** pôvodná obrazovka vrátila 403, po obnove služby oba zápisy prešli. **Obnova:** manager zapne službu finance a finance ponechá #101 neuhradenú.
 
-## TC-04 – H3: odstránenie poruchy
+![14 Rovnaké tlačidlo po ukončení služby a zamietnutie serverom](docs/assets/demonstration/14-refused.png)
 
-**Cieľ a komponenty.** Overiť technickú údržbu a podmienku pridelenia cez PIP a OPA. **Účet, podmienky a údaje.** AIS Hotel, maintenance, otvorená porucha #101 "Heating".
+## TC-04 – H3: technik smie čítať poruchu, ale dočasne ju nesmie upraviť
 
-1. Vyberte "Incidents". Pri #101 overte "Room ID" 101, "Assigned employee" maintenance a "Open".
-2. Kliknite na "Done". Po opätovnom výbere "Incidents" je stav "Done". Technik nevidí finančné údaje.
-3. Kliknite na "Open" na tej istej karte. Porucha je opäť otvorená.
+**Prihláste sa:** `maintenance` → Hotel, `policy` → Access, `manager` → Access.
+**Cieľ a komponenty:** PAP, OPA a PEP údržby oddelia čítanie od zápisu pri rovnakom priradení. Porucha #101 "Heating" je otvorená a pridelená maintenance. Pracujte na vlastnom skúšobnom prostredí.
 
-**Úspech.** Obe zmeny sú viditeľné na pridelenej poruche. **Výsledok vývojára.** Prechody prešli cez UI aj API. **Obnova.** Ponechajte #101 v stave "Open".
+1. **maintenance · Hotel** – otvorte "Incidents". Pri #101 overte "Open" a tlačidlo "Done". Ponechajte obrazovku otvorenú.
+2. **policy · Access** – v "Policies" → "Version history" poznačte číslo verzie "Active" ako V. Kliknite na "＋ New policy". Nastavte "Role" = "Technician", "Resource" = "Incidents", "Action" = "Update", "Condition" = "Always", "Effect" = "Deny". Dátumy ponechajte prázdne. Stlačte "Save".
+3. **policy · Access** – pri najnovšej verzii "Draft" N stlačte "Simulate". Overte "Deny" a stlačte "Submit". Verzia je "Pending".
+4. **manager · Access** – znova otvorte "Policies" → "Version history". Pri N stlačte "Approve".
+5. **policy · Access** – znova vyberte "Policies". Pri N so stavom "Approved" kliknite na "Publish".
+6. **maintenance · Hotel** – na pôvodnej karte #101 stlačte "Done". Výsledok musí byť "Access denied". Znova otvorte "Incidents". Porucha je stále viditeľná a má stav "Open". Zákaz sa týka iba zápisu.
+7. **policy · Access** – v "Version history" pri pôvodnej verzii V so stavom "Archived" kliknite na "Restore".
+8. **maintenance · Hotel** – na tej istej poruche kliknite na "Done". Stav sa zmení na "Done". Stlačte "Open" na vrátenie pôvodného stavu.
 
-## TC-05 – H4: vlastný pobyt a samostatná skúška Swagger UI
+**Úspech:** čítanie zostalo povolené, zápis bol zamietnutý iba počas účinnosti zákazu. **Overenie vývojára:** zápis vrátil 403, čítanie prešlo a po obnove prešiel zápis. **Obnova:** policy obnoví pravidlá V aj pri prerušení skúšky, maintenance ponechá poruchu otvorenú.
 
-**Cieľ a komponenty.** Overiť vlastníctvo na serveri cez hotel-api, PIP, OPA a Swagger UI. **Účet, podmienky a údaje.** guest v AIS Hotel, DOCS=true, pobyty 101 a 102. Použite iba vlastný dočasný token z lokálnej ukážky.
+## TC-05 – H4: zmena vlastníka toho istého pobytu
 
-1. Otvorte "My stays". Hosť guest má vidieť #101, nie #102. V osobitnom profile má guest2 opačný výsledok.
-2. V profile guest stlačte F12 → "Network". Obnovte stránku hotela, vyberte požiadavku GET s cestou /api/hotel-api/records/stay. V "Headers" → "Request Headers" vyhľadajte "Authorization". Skopírujte iba hodnotu za slovom Bearer bez medzery. Token je krátkodobé tajomstvo. Nikam ho neposielajte a nerobte snímky hlavičiek.
-3. V druhej karte otvorte http://localhost:8080/developer/ a vyberte "hotel-api". Kliknite na "Authorize", v časti "HTTPBearer" vložte token bez predpony, potvrďte "Authorize" a zatvorte dialóg cez "Close". Nepoužívajte kľúč X-Service.
-4. Rozbaľte **GET /api/hotel-api/records/{module}/{key}**. Stlačte "Try it out". Vyplňte "module" = stay, "key" = 101 a stlačte "Execute". V časti "Server response" očakávajte 200 a záznam vlastníka guest.
-5. Zmeňte iba "key" na 102 a znova stlačte "Execute". Očakávajte 403 a identifikátor rozhodnutia bez údajov druhého hosťa. Pri 401 obnovte token podľa kroku 2. Chyba 422 znamená neplatný vstup, 503 nedostupnú závislosť.
-6. V "Authorize" použite "Logout", zatvorte kartu a vymažte schránku. Bez prihlásenia chránená operácia vracia 401. Po vykonaní požiadavky môže Swagger zobrazovať token aj v príklade príkazu curl.
+**Prihláste sa:** `guest`, `guest2` a `reception` → Hotel v troch profiloch.
+**Cieľ a komponenty:** PIP zistí aktuálneho vlastníka a OPA ochráni pobyt pred prístupom cez cudzie ID. Použite iba syntetickú rezerváciu #101 v stave "Reserved", "Guest ID" 101, účet reception v službe. DOCS=true. Nemeňte dátumy ani izbu.
 
-**Úspech.** Rovnaký token dostane 200 a 403 pri zmene jediného ID. Priama požiadavka obchádza ponuku rozhrania, server však cudzie údaje neposkytne. **Výsledok vývojára.** Obidva kódy overené tlačidlom "Execute". Overených päť schém, 33/33 operácií v bežnom režime a 35/35 v ukážkovom. **Obnova.** Ide iba o čítanie. Interné operácie ostatných služieb sú zámerne neprístupné cez bránu.
+1. **guest · Hotel → Swagger** – v "My stays" vidíte #101. Podľa pomôcky nastavte "module" = stay, "key" = 101 → **200**. Skontrolujte aj 102 → **403**, potom vráťte "key" na **101** a ďalej ho nemeňte.
+2. **guest2 · Hotel** – v "My stays" je #102, nie #101.
+3. **reception · Hotel** – "Bookings" → na karte **#101** kliknite na "Edit". Poznačte si pôvodné "Guest ID" 101. Zmeňte iba "Guest ID" na **102** a stlačte "Save". Na karte #101 je teraz guest2. Nevytvárajte novú rezerváciu.
+4. **guest · Hotel → Swagger** – znova vyberte "My stays". #101 zmizla. Stlačte "Execute" pri rovnakom stay/101 → **403** bez údajov nového vlastníka.
+5. **guest2 · Hotel** – znova otvorte "My stays". Vidíte aj #101.
+6. **reception · Hotel** – v "Bookings" pri #101 cez "Edit" vráťte "Guest ID" na **101** a stlačte "Save".
+7. **guest · Swagger** – zopakujte stay/101 → **200**. Odhláste sa zo Swaggera.
+8. **guest2 · Hotel** – znova kliknite na "My stays". #101 už nevidíte.
 
-![12 Parametre požiadavky pred vykonaním](docs/assets/demonstration/12-swagger.png)
+**Úspech:** pri nezmenenom ID pobytu a nezmenených rolách sa prístup oboch hostí obrátil a potom vrátil. **Overenie vývojára:** API pre guest 200 → 403 → 200, pre guest2 403 → 200 → 403. Samostatne boli cez Swagger overené 200 a 403. **Obnova:** reception skontroluje pôvodného vlastníka #101. Ak "Edit" chýba, nepoužívajte už ukončený pobyt.
 
-## TC-06 – S2: koniec služby a dočasný prístup
+![04 Polia Guest ID a Room ID na ilustrácii vytvárania. V teste použite Edit pri #101.](docs/assets/demonstration/04-booking.png)
 
-**Cieľ a komponenty.** Preukázať zmenu rozhodnutia bez odhlásenia cez PIP, PAP, OPA a chránený režim Demo. **Účty, podmienky a údaje.** Tri profily – reception, demo, manager. DEMO=true, pôvodná politika, bez iných povolení na rezervácie. Hosťovské údaje sú syntetické.
+## TC-06 – S2: prístup mimo služby iba na obmedzený čas
 
-1. Ako reception otvorte "Bookings" v hoteli. Vidíte aspoň #101 a #102. Ako demo v AIS Access otvorte "Demo Mode" a kliknite na "End shift". Očakávajte "Completed".
-2. V pôvodnej relácii reception znova kliknite na "Bookings". Zobrazí sa "No visible records". Pri zozname je odmietnutie jednotlivých záznamov vyjadrené prázdnym zoznamom.
-3. Ako reception kliknite na "AIS Access" → "Requests". Vyberte "Resource" = "Bookings", "Action" = "Read", "Record ID" = 101, "Seconds" = 300, "Justification" = Cover booking 101. Stlačte "Request access". V zozname nájdite "Pending". Čas plynie už od podania.
-4. Ako manager v AIS Access otvorte "Requests". Podľa mena, dôvodu a čísla 101 nájdite svoju žiadosť a kliknite pri nej na "Approve". Stav sa zmení na "Approved".
-5. Ako reception cez "AIS Hotel" otvorte "Bookings". Napriek ukončenej službe vidíte iba #101. Ako manager v "Requests" stlačte "Revoke" pri tom istom riadku. Po novom výbere "Bookings" recepcia opäť nevidí žiadnu rezerváciu.
-6. Voliteľne zopakujte s 60 sekundami, schváľte hneď a namiesto odvolania počkajte do konca intervalu. Po obnovení žiadostí sa zobrazí "Expired". Ako demo vždy stlačte "On shift" a pri reception skontrolujte návrat oboch rezervácií.
+**Prihláste sa:** `reception` → Hotel, `demo` → Access, `manager` → Access.
+**Cieľ a komponenty:** PIP poskytne stav služby, PAP eviduje žiadosť a OPA kontroluje rozsah a čas. DEMO=true, reception v službe, žiadna aktívna výnimka. Použite iba záznam 101.
 
-**Úspech.** Výsledok sa mení v poradí všetky dostupné → žiadne → iba 101 → žiadne → pôvodné. **Výsledok vývojára.** Celá postupnosť overená v UI, vypršanie aj s 12-sekundovým povolením cez API. **Obnova.** Odvolajte zostávajúce povolenia z pokusu a obnovte službu aj po prerušení testu.
+1. **reception · Hotel** – otvorte "Bookings". Vidíte minimálne #101 a #102.
+2. **demo · Access** – "Demo Mode" → "End shift". Počkajte na "Completed". Táto zmena sa týka účtu reception.
+3. **reception · Hotel** – kliknite na "Bookings". Zobrazí sa "No visible records". Bez odhlásenia kliknite na "AIS Access" → "Requests".
+4. **reception · Access** – vyplňte "Resource" = "Bookings", "Action" = "Read", "Record ID" = 101, "Seconds" = 300 a "Justification" = Cover booking 101. Stlačte "Request access". Stav je "Pending". Čas plynie od podania žiadosti.
+5. **reception · Hotel** – cez "AIS Hotel" sa vráťte do "Bookings". Pred schválením ešte stále nevidíte #101.
+6. **manager · Access** – vyberte "Requests", nájdite riadok reception s dôvodom Cover booking 101 a stlačte "Approve". Skontrolujte "Approved".
+7. **reception · Hotel** – znova kliknite na "Bookings". Vidíte **iba #101**, nie #102. Služba zostáva vypnutá.
+8. **manager · Access** – v "Requests" pri tom istom riadku kliknite na "Revoke". Očakávajte "Revoked".
+9. **reception · Hotel** – znova otvorte "Bookings". #101 už nevidíte. Pre variant s vypršaním zopakujte kroky 4–7 so 60 sekundami. Vynechajte krok 8, počkajte do konca intervalu a znova otvorte zoznam. Po uplynutí času má byť prázdny.
+10. **demo · Access** – "Demo Mode" → "On shift".
+11. **reception · Hotel** – v "Bookings" znova vidíte #101 aj #102.
 
-![09 Žiadosť o čítanie rezervácie](docs/assets/demonstration/09-request.png)
+**Úspech:** bez nového prihlásenia sa výber zmení z oboch záznamov na žiadny, potom iba 101, žiadny a opäť oba. **Overenie vývojára:** schválenie a odvolanie overené v UI, vypršanie aj cez API s intervalom 12 sekúnd. **Obnova:** manager odvolá zostávajúce skúšobné povolenia a demo obnoví službu.
 
-## TC-07 – S1: návrh, simulácia, schválenie a návrat
+![09 Žiadosť účtu reception](docs/assets/demonstration/09-request.png)
 
-**Cieľ a komponenty.** Overiť oddelenie autora a schvaľovateľa, vyhodnotenie v OPA a zmenu verzie PAP. **Účty, podmienky a údaje.** policy, manager a reception v samostatných profiloch, služba zapnutá. Počas skúšky sa všetkým recepčným dočasne zakáže čítanie rezervácií. Použite iba skúšobnú inštaláciu.
+## TC-07 – S1: výslovný zákaz má prednosť pred platnou výnimkou
 
-1. Ako policy v AIS Access → "Policies" nájdite v "Version history" verziu so stavom "Active". Zapíšte si jej číslo V. Ako reception skontrolujte viditeľné rezervácie.
-2. Ako policy hore kliknite na "＋ New policy". Nastavte "Role" = "Reception", "Resource" = "Bookings", "Action" = "Read", "Condition" = "Always", "Effect" = "Deny". "Valid from" a "Valid until" nechajte prázdne. Ponechajte "On shift" a "Assigned" začiarknuté. Stlačte "Save".
-3. V spodnej časti "Version history" poznačte číslo novej verzie N so stavom "Draft". Rozbaľte "Compare with" pri N a skontrolujte pridaný zákaz. Stlačte pri N "Simulate". Očakávajte "Deny" a "Explicit denial". Kliknite na "Save expectation · Deny". Zhoda očakávania je označená "Completed". Simulácia používa zvolené vstupy, nemení prístup recepcie.
-4. Pri N kliknite na "Submit". Očakávajte "Pending". V profile reception znova otvorte "Bookings". Rezervácie zostanú viditeľné. Ak očakávanie nesedí, opravte vstupy a zaznamenajte správny očakávaný výsledok ešte pred odoslaním.
-5. Ako manager znova kliknite na "Policies". V "Version history" pri správnom N stlačte "Approve". Ako policy znova otvorte "Policies". Verzia N má stav "Approved", verzia V je stále aktívna.
-6. Ako policy pri N stlačte "Publish". V profile reception kliknite na "Bookings". Očakávajte "No visible records". V histórii je N "Active" a V "Archived".
-7. Ako policy pri pôvodnej verzii V stlačte "Restore". Vznikne nová aktívna verzia s pravidlami z V. V profile reception znova vyberte "Bookings". Záznamy sa vrátia.
+**Prihláste sa:** `reception` → Hotel, `demo`, `manager` a `policy` → Access v samostatných profiloch.
+**Cieľ a komponenty:** rozlíšiť návrh, schválenie a publikovanie v PAP a preukázať prioritu zákazu v OPA. Počas porovnania musí zostať reception mimo služby a výnimka pre 101 musí byť stále platná.
 
-**Úspech.** Až publikovanie ovplyvní reálnu operáciu, obnova nezmaže históriu. **Výsledok vývojára.** Simulácia, očakávanie, schválenie, publikovanie a obnova prešli. Pri súbežnej zmene pravidla pre zápis izby bol zastavený rozpracovaný zápis a ďalší pokus bol zamietnutý. **Obnova.** Po publikovaní vždy vykonajte krok 7. Neobnovujte náhodnú verziu z obrázka.
+1. **demo · Access** – v "Demo Mode" kliknite na "End shift".
+2. **reception · Hotel → Access** – overte prázdne "Bookings". Prejdite na "AIS Access" → "Requests". Zadajte "Bookings", "Read", "Record ID" 101, "Seconds" **900**, "Justification" Test priority 101. Kliknite na "Request access".
+3. **manager · Access** – v "Requests" pri Test priority 101 stlačte "Approve".
+4. **reception · Hotel** – cez "AIS Hotel" otvorte "Bookings". Musí byť viditeľná iba #101. Ak ju nevidíte, najprv skontrolujte platnosť výnimky.
+5. **policy · Access** – v "Policies" → "Version history" poznačte číslo aktuálnej verzie "Active" ako V. Kliknite na "＋ New policy". Vyberte "Role" = "Reception", "Resource" = "Bookings", "Action" = "Read", "Condition" = "Always", "Effect" = "Deny". Dátumy ponechajte prázdne. Stlačte "Save".
+6. **policy · Access** – pri novom návrhu N v "Version history" rozbaľte "Compare with". Overte pridaný zákaz. Kliknite na "Simulate" → "Deny", potom na "Save expectation · Deny" → "Completed". Simulátor skúša vybrané vstupy návrhu bez živých výnimiek. Kliknite na "Submit" → "Pending".
+7. **manager · Access** – otvorte "Policies" → "Version history". Pri N kliknite na "Approve". Politika je schválená, ale ešte neúčinkuje.
+8. **reception · Hotel** – kliknite na "Bookings". #101 je stále prístupná.
+9. **policy · Access** – znova otvorte "Policies". Pri N so stavom "Approved" kliknite na "Publish".
+10. **reception · Hotel** – znova otvorte "Bookings". Očakávajte prázdny zoznam. V Access → "Requests" overte, že Test priority 101 má naďalej stav "Approved" a čas ešte neuplynul. Ak uplynul, výsledok je nejednoznačný a test treba po obnove zopakovať.
+11. **policy · Access** – v "Version history" kliknite na "Restore" pri pôvodnej verzii V so stavom "Archived". Vznikne nová verzia s pôvodnými pravidlami.
+12. **reception · Hotel** – vráťte sa do "Bookings". Bez novej žiadosti a stále mimo služby sa objaví iba #101.
+13. **manager · Access** – pri Test priority 101 kliknite na "Revoke".
+14. **demo · Access** – v "Demo Mode" kliknite na "On shift".
 
-![05 Vizuálny editor](docs/assets/demonstration/05-policy.png)
-![06 Výsledok simulácie](docs/assets/demonstration/06-simulation.png)
-![07 Schválenie vedúcim](docs/assets/demonstration/07-approval.png)
-![08 Publikovanie správcom](docs/assets/demonstration/08-publish.png)
+**Úspech:** pri rovnakej platnej výnimke je #101 dostupná pred publikovaním, nedostupná počas zákazu a opäť dostupná po obnove. **Overenie vývojára:** pri platnom povolení vrátil detail booking/101 pred publikovaním 200, po publikovaní 403 a po obnove 200. **Obnova:** aj pri prerušení policy obnoví V po publikovaní, manager odvolá výnimku a demo zapne službu.
 
-## TC-08 – S3: preskúmanie prístupu
+![05 Účet policy nastavuje zákaz](docs/assets/demonstration/05-policy.png)
+![06 Simulácia návrhu](docs/assets/demonstration/06-simulation.png)
+![07 Účet manager schvaľuje konkrétnu verziu](docs/assets/demonstration/07-approval.png)
+![08 Účet policy publikuje schválenú verziu](docs/assets/demonstration/08-publish.png)
 
-**Cieľ a komponenty.** Porovnať roly z IAM, pridelenia z hotela a pravidlá aj povolenia z PAP. **Účet, podmienky a údaje.** manager, stabilná aktívna verzia, používateľ reception a rezervácie.
+## TC-08 – S3: odvolanie práva priamo pri revízii
 
-1. V AIS Access ako manager otvorte "Users". Vyhľadajte reception a overte rolu "Reception". V "Access reviews" vyberte "Account" = reception a "Resource" = "Bookings". Kliknite na "Create".
-2. Rozbaľte prvý nový riadok podľa mena, času a stavu "Pending". Overte verziu, "On shift", "Assigned", pravidlá a obdobia prípadných povolení. Prázdne pridelenia recepcie sú možné, rezervácie patria hosťom. Ide o snímku pri otvorení, nie o trvalý zoznam efektívnych práv.
-3. Kliknite na "Record review", ponechajte "Keep", zadajte "Justification" = Shift confirmed a stlačte "Save". Znova rozbaľte riadok. Má obsahovať rozhodnutie, čas, meno vedúceho a dôvod.
-4. Voliteľné varianty vyžadujú vždy novú revíziu. "Request policy change" s dôvodom Review shift rule zaznamená odporúčanie bez zmeny aktívnej politiky. Pre "Revoke" najprv zopakujte kroky 1–4 TC-06, potom vytvorte revíziu. Zvoľte "Revoke", vyberte číslo platného povolenia pre 101, zadajte Scope ended a stlačte "Save". V "Requests" skontrolujte "Revoked".
+**Prihláste sa:** `reception` → Hotel, `demo` a `manager` → Access.
+**Cieľ a komponenty:** preukázať, že uzavretie revízie s rozhodnutím "Revoke" zmení živý prístup cez PAP a OPA. Začnite bez iného povolenia na 101, počas skúšky nemeňte verziu politiky.
 
-**Úspech.** Rozhodnutie sa uloží s dôvodom a uzavretá revízia nemá tlačidlo na ďalšie rozhodnutie. **Výsledok vývojára.** "Keep" overené cez UI, všetky tri možnosti, prázdny dôvod aj duplicitné uzavretie cez API. **Obnova.** "Keep" nič nemení. Pri variante s odvolaním obnovte "On shift" účtom demo. Históriu ponechajte.
+1. **demo · Access** – "Demo Mode" → "End shift".
+2. **reception · Hotel → Access** – skontrolujte prázdne "Bookings". Prejdite do "AIS Access" → "Requests". Vyberte "Bookings", "Read", zadajte "Record ID" 101, "Seconds" 300 a "Justification" Review 101. Kliknite na "Request access".
+3. **manager · Access** – v "Requests" schváľte Review 101 cez "Approve". V tejto skúške na stránke žiadostí nepoužívajte "Revoke".
+4. **reception · Hotel** – v "Bookings" skontrolujte, že čítate iba #101.
+5. **manager · Access** – v "Users" skontrolujte účet reception a rolu "Reception". V "Access reviews" vyberte "Account" = reception, "Resource" = "Bookings" a kliknite na "Create". Revízia musí vzniknúť až po schválení výnimky.
+6. **manager · Access** – rozbaľte najnovší riadok "Pending". Overte "On shift" = "No", kandidátske pravidlá a platnú výnimku pre 101. Číslo za # pri výnimke je číslo povolenia, nasledujúce 101 je ID rezervácie. Snímka pri otvorení revízie sama práva nemení.
+7. **manager · Access** – kliknite na "Record review". Zmeňte predvolené "Keep" na **"Revoke"**, vyberte správne povolenie pre 101, do "Justification" zadajte Scope ended a stlačte "Save". V "Requests" overte "Revoked". Ak je ponuka prázdna, skontrolujte vypršanie a čas vytvorenia revízie.
+8. **reception · Hotel** – znova kliknite na "Bookings". #101 musí okamžite zmiznúť, aj keď pôvodný čas platnosti ešte neuplynul.
+9. **demo · Access** – zapnite "On shift".
+10. **reception · Hotel** – po obnovení "Bookings" opäť čítate rezervácie na základe služby.
 
-![10 Rozhodnutie pri revízii](docs/assets/demonstration/10-review.png)
+**Úspech:** prístup sa stratí po uzavretí revízie bez samostatného odvolania cez "Requests". **Overenie vývojára:** detail 101 prešiel sledom 403 → 200 → 403 → 200. "Keep" ponecháva práva, "Request policy change" iba odošle odporúčanie. **Obnova:** demo zapne službu, manager skontroluje ukončenie výnimky. Históriu ponechajte.
 
-## TC-09 – S4: sledovanie rozhodnutia a audítorská správa
+![10 Príklad snímky revízie, predvolená voľba Keep](docs/assets/demonstration/10-review.png)
+![16 Účet manager zvolil Revoke a konkrétne povolenie](docs/assets/demonstration/16-review.png)
 
-**Cieľ a komponenty.** Prepojiť rozhodnutie OPA s atribútmi, historickým pravidlom a výsledkom operácie cez audit-service a PAP. **Účet, podmienky a údaje.** auditor po TC-06 alebo TC-07. Použite odmietnutie pre reception.
+## TC-09 – S4: prečo tá istá platba raz neprešla a potom prešla
 
-1. V AIS Access otvorte "Audit logs". Zadajte "User" = reception, "Result" = "Deny", ostatné filtre nechajte prázdne alebo "All". Stlačte "Search". Vyberte riadok booking/collection. Prejdite aj na "Next", ak je viac ako 25 zhôd. Horné počty patria zobrazenej strane, "Total matches" celému výberu.
-2. Rozbaľte rozhodnutie. Poznačte UUID pri "Decision trace". Sledujte "Enforcement point", "Request validation", "Trusted attributes", "Policy snapshot", "Rule evaluation" a "Audit write". Pri zamietnutí očakávajte "Blocked". "Unknown" označuje chýbajúce potvrdenie, nie úspech. Kolekcia uvádza "Record list". Podrobné pravidlá konkrétneho ID skúmajte napríklad pri odmietnutí guest zo skúšky TC-05.
-3. Pod "Policy digest" rozbaľte "Policies · v…". Pri novej udalosti uvidíte uložené pravidlá. Ak archív starej udalosti chýba, "Service unavailable" nie je dôvod nahradiť ho dnešnou politikou.
-4. V tom istom detaile vyplňte "Finding" = Denied booking read a "Recommendation" = Verify reception shift. Vyberte "Access reviews" a stlačte "Save". Otvorte "Audit reports". Porovnajte ID, text a odporúčanie so zaznamenanou udalosťou.
-5. V "Audit logs" vymažte ostatné filtre a vyhľadajte uložené UUID cez "Search". Na potvrdenie povolenia zvoľte "Result" = "Permit" bez UUID. Pri dokončenej operácii očakávajte "Completed".
+**Prihláste sa:** `auditor` → Access. Na vytvorenie dvojice udalostí potrebujete aj `finance` a `manager` → Hotel.
+**Cieľ a komponenty:** porovnať dôkazy PIP, OPA, PEP a audit-service pre **finance / invoice/101 / Update**. Použite dvojicu udalostí z TC-03. Ak chýba, vykonajte najprv TC-03 vrátane obnovy. ID na obrázku je len príklad.
 
-**Úspech.** Zistenie odkazuje na správne rozhodnutie bez priamej zmeny práv. **Výsledok vývojára.** Overené vytvorenie správy, vyhľadanie a odporúčanie aj pre udalosť za prvými 100 záznamami, kontrola odtlačku a pri výpadku OPA aj "Error" s neznámym výsledkom. Pri ručnej skúške služby nevypínajte. **Obnova.** Vymažte filtre, správu ponechajte ako dôkaz.
+1. **auditor · Access** – v "Audit logs" vložte do "Search" UUID z odmietnutej platby TC-03 a stlačte "Search". Ak ste ID nezaznamenali, nastavte "User" = finance, "Action" = "Update", "Result" = "Deny" a vyhľadajte invoice/101 podľa času.
+2. **auditor · Access** – rozbaľte riadok "Deny". V "Decision trace" overte "Blocked", "On shift" = "No", "Decision reason" = "Default denial" a zapíšte si "Version" a "Policy digest". Rozbaľte "Policies · v…" a nájdite pravidlo pre "Accountant", "Invoices", "Update" a "On shift". Chýbajúci historický archív nenahrádzajte súčasnou politikou.
+3. **auditor · Access** – vymažte UUID, nastavte "User" = finance, "Action" = "Update", "Result" = "Permit", ostatné filtre na "All" alebo prázdne. Stlačte "Search". Nájdite prvý úspešný zápis invoice/101 po odmietnutí z TC-03 podľa času. Očakávajte "On shift" = "Yes", "Completed" a rovnakú verziu a odtlačok politiky. Rozhodnutia majú rozličné UUID. Ak sa líši verzia, zopakujte TC-03 bez súbežného publikovania.
+4. **auditor · Access** – vráťte "Result" na "All", vyhľadajte pôvodné UUID odmietnutia a rozbaľte ho. Vyplňte "Finding" = Payment outside shift, "Recommendation" = Verify finance shift, vyberte "Access reviews" a kliknite na "Save".
+5. **auditor · Access** – v "Audit reports" overte ID odmietnutia, účet finance, text a odporúčanie. Správa sama nemení oprávnenia. Pre "Unknown" chýba potvrdenie výsledku operácie, preto taký riadok nemožno započítať ako úspešnú platbu.
 
-![11 Rozhodnutie a kontext](docs/assets/demonstration/11-trace.png)
-![13 Uložená správa](docs/assets/demonstration/13-report.png)
+**Úspech:** pri totožnom účte, zdroji, akcii aj verzii sa líši stav služby a výsledok. Správa sa viaže na odmietnutie. **Overenie vývojára:** vyhľadanie podľa UUID, filtrovanie odmietnutej platby a uloženie správy prešli. **Obnova:** auditor vymaže filtre a ponechá správu. Manager skontroluje zapnutú službu finance.
 
-## TC-10 – Aktivácia roly a zastupovanie pri upratovaní
+![15 Vyhľadanie odmietnutia účtu finance podľa UUID](docs/assets/demonstration/15-audit.png)
+![17 Správa s rovnakým ID zamietnutej platby](docs/assets/demonstration/17-report.png)
 
-**Cieľ a komponenty.** Overiť výber pridelenej roly, vlastníctvo úlohy a časovo obmedzené zastupovanie cez IAM, PIP a OPA. **Účty, podmienky a údaje.** Nová relácia duty, housekeeping, manager. Úloha 102 patrí housekeeping2, bez starších povolení na 102.
+Pre porovnanie s TC-06 môže **auditor · Access** nastaviť "User" = reception a "Result" = "Deny", vymazať ostatné filtre a kliknúť na "Search". Pri booking/collection sa ukladá spoločné rozhodnutie o zozname. Nezamieňajte ho s detailom konkrétnej faktúry.
 
-1. Prihláste duty do AIS Hotel. Na "Activate role" vyberte "Reception". Otvoria sa "Bookings". V ľavom dolnom výbere "Activate role" zvoľte "Housekeeping". Zobrazí sa "Cleaning" bez ponuky "Bookings". Účet duty nepreberá cudzie pridelenia a zoznam môže byť prázdny.
-2. V samostatnom profile housekeeping v "Cleaning" skontrolujte #101, nie #102. Prepnite na "AIS Access" → "Requests". Vyberte "Resource" = "Cleaning", "Action" = "Read", "Record ID" = 102, "Seconds" = 300, "Justification" = Cover second floor. Kliknite na "Request access".
-3. Ako manager otvorte "Requests", pri žiadosti housekeeping pre 102 stlačte "Approve". Ako housekeeping sa vráťte do "AIS Hotel" → "Cleaning". Zobrazí sa aj #102 "Towels". Povolené je iba čítanie, úlohu nemeňte.
-4. Ako manager stlačte "Revoke" na príslušnom riadku. Ako housekeeping znova otvorte "Cleaning". Úloha 102 zmizne a 101 zostane.
+![11 Príklad rozhodnutia o zozname rezervácií](docs/assets/demonstration/11-trace.png)
+![13 Príklad správy o rezerváciách](docs/assets/demonstration/13-report.png)
 
-**Úspech.** Aktivácia inej roly obmedzí ponuku a zastupovanie neprepíše vlastníka. **Výsledok vývojára.** Prepnutie aj zastupovanie prešli v prehliadači, API odmietlo aktiváciu nepridelenej roly manager. **Obnova.** Odvolajte povolenie a odhláste duty.
+## TC-10 – H1: pridelenie úlohy verzus dočasné zastupovanie
+
+**Prihláste sa:** `housekeeping` → Hotel, `housekeeping2` → Hotel, `manager` → Hotel a cez prepínač aj Access.
+**Cieľ a komponenty:** rozlíšiť pridelenie pracovníka v PIP od výnimky v PAP. Úloha #102 "Towels" musí byť otvorená, pridelená housekeeping2 a bez platnej výnimky. Obaja pracovníci majú rovnakú rolu.
+
+1. **housekeeping · Hotel** – vyberte "Cleaning". Úlohu #101 vidíte, #102 nie.
+2. **housekeeping2 · Hotel** – v "Cleaning" potvrďte, že #102 vidíte.
+3. **manager · Hotel** – v "Cleaning" pri #102 stlačte "Edit", zmeňte iba "Assigned employee" na housekeeping a kliknite na "Save".
+4. **housekeeping · Hotel** – znova vyberte "Cleaning". #102 pribudla.
+5. **housekeeping2 · Hotel** – znova vyberte "Cleaning". #102 zmizla.
+6. **manager · Hotel** – pri #102 cez "Edit" vráťte "Assigned employee" na housekeeping2 a stlačte "Save".
+7. **housekeeping · Hotel → Access** – skontrolujte, že #102 opäť nevidíte. Prejdite do "AIS Access" → "Requests". Vyberte "Resource" = "Cleaning", "Action" = "Read", "Record ID" = 102, "Seconds" = 300 a "Justification" = Cover second floor. Kliknite na "Request access".
+8. **manager · Access** – cez prepínač "AIS Access" otvorte "Requests". Pri Cover second floor kliknite na "Approve".
+9. **housekeeping · Hotel** – cez "AIS Hotel" sa vráťte do "Cleaning". Vidíte aj #102, no "Assigned employee" je stále housekeeping2. Výnimka sa týka iba čítania.
+10. **housekeeping2 · Hotel** – v "Cleaning" overte, že #102 zostala dostupná aj pôvodnému pracovníkovi.
+11. **manager · Access** – v "Requests" pri Cover second floor stlačte "Revoke".
+12. **housekeeping · Hotel** – po novom výbere "Cleaning" musí #102 zmiznúť.
+13. **housekeeping2 · Hotel** – znova otvorte "Cleaning". #102 je stále dostupná.
+
+**Úspech:** pri preradení sa prístup presunul na druhého pracovníka. Pri výnimke čítali úlohu obaja iba do odvolania. **Overenie vývojára:** zmena priradenia bola overená z oboch účtov, dočasné čítanie a odvolanie cez UI aj API. **Obnova:** manager ponechá úlohu #102 pridelenú housekeeping2 a odvolá skúšobnú výnimku.
 
 ## 4. Problémy, zastavenie a bezpečné opakovanie
 
@@ -219,19 +293,19 @@ PEP je miesto kontroly v aplikácii, PIP získava dôveryhodné údaje, PAP posk
 
 Výsledky uvedené pri scenároch patria vývojárskym skúškam. Vlastné hodnotenie zaznačte v jednom z troch stĺpcov. Pri odchýlke doplňte číslo verzie alebo rozhodnutia bez prihlasovacích údajov.
 
-| ID | Scenár | Očakávanie | PASS | FAIL | NOT TESTED | Poznámky |
+| ID | Prihlasovacie účty | Čo musí test preukázať | PASS | FAIL | NOT TESTED | Poznámky |
 |---|---|---|---|---|---|---|
-| TC-01 | Prihlásenie | Spoločná relácia, odhlásenie a zmena témy | | | | |
-| TC-02 | Rezervácia | Obsadenie a uvoľnenie izby | | | | |
-| TC-03 | Faktúra | Uložená a vrátená simulovaná úhrada | | | | |
-| TC-04 | Údržba | Dokončenie a opätovné otvorenie poruchy | | | | |
-| TC-05 | Pobyt | 200 pre vlastný a 403 pre cudzí pobyt | | | | |
-| TC-06 | Služba a S2 | Povolenie iba pre 101 do odvolania | | | | |
-| TC-07 | S1 | Zákaz po publikovaní a úspešná obnova | | | | |
-| TC-08 | S3 | Uložené odôvodnené rozhodnutie | | | | |
-| TC-09 | S4 | Zhoda ID rozhodnutia a správy | | | | |
-| TC-10 | Roly a zastupovanie | Prístup k úlohe 102 iba počas zastupovania | | | | |
+| TC-01 | duty | Zmena roly 200 → 403 → 200, po odhlásení 401 | | | | |
+| TC-02 | reception2, manager, reception | Zmena služby ovplyvní iba reception2 | | | | |
+| TC-03 | finance, manager | Stará obrazovka nezaručí zápis mimo služby | | | | |
+| TC-04 | maintenance, policy, manager | Zákaz zápisu ponechá poruchu čitateľnú | | | | |
+| TC-05 | guest, guest2, reception | Zmena vlastníka obráti prístup k tomu istému ID | | | | |
+| TC-06 | reception, demo, manager | Mimo služby iba 101 do odvolania alebo vypršania | | | | |
+| TC-07 | reception, demo, manager, policy | Publikovaný zákaz má prednosť pred platnou výnimkou | | | | |
+| TC-08 | reception, demo, manager | Odvolanie pri revízii sa prejaví pri ďalšom čítaní | | | | |
+| TC-09 | auditor, finance, manager | Pri rovnakej politike rozhoduje stav služby, UUID súhlasí so správou | | | | |
+| TC-10 | housekeeping, housekeeping2, manager | Preradenie presúva prístup, zastupovanie ho dočasne zdieľa | | | | |
 
-- [ ] Zrušil/a som skúšobné povolenia a obnovil/a službu recepcie.
-- [ ] Overil/a som návrat k pôvodným pravidlám a odhlásil/a účty.
-- [ ] Uložil/a som poznámky bez hesiel a tokenov.
+- [ ] Manager ponechal finance a reception v službe a reception2 mimo služby. Skúšobné výnimky sú ukončené.
+- [ ] Policy obnovil pôvodné pravidlá, reception vlastníka rezervácie a manager pridelenie úlohy.
+- [ ] Faktúra je neuhradená, porucha otvorená a testovacie relácie odhlásené. Poznámky neobsahujú heslá ani tokeny.

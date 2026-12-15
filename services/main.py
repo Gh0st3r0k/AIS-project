@@ -905,3 +905,92 @@ if service == "pap-service":
             save(c, "registry", data)
         finish(m["id"])
         return result
+
+    import governance as gov
+    from directory import directory
+    from uuid import UUID
+
+    @app.get(prefix + "/governance", tags=["Governance"])
+    def governance(actor=Depends(session)) -> gov.Overview:
+        """Read the IAM directory, scoped reviews, findings and readiness as manager, auditor or policy author. Rules are candidates, not an effective-access assertion."""
+        m = check(actor, "governance")
+        people = directory()
+        data = load("registry")
+        health = {}
+        for service_name in (
+            "hotel-api",
+            "pip-service",
+            "authorization-service",
+            "audit-service",
+            "pdp-opa:8181",
+        ):
+            try:
+                remote(service_name, "/health")
+                healthy = True
+            except HTTPException:
+                healthy = False
+            health[service_name.split(":")[0]] = healthy
+        health.update({"pap-service": True, "keycloak": True})
+        finish(m["id"])
+        return gov.Overview(
+            users=people,
+            catalog=gov.catalog(),
+            reviews=data.get("assessments", []),
+            reports=data.get("reports", []),
+            services=health,
+            version=data["active"],
+        )
+
+    @app.post(prefix + "/reviews", tags=["Governance"])
+    def open_review(value: gov.Scope, actor=Depends(session)) -> gov.Review:
+        """Manager opens a scoped review of IAM roles, candidate rights and time-bound grants against the current version."""
+        m = check(actor, "review", key=value.resource)
+        person = next((x for x in directory() if x.username == value.subject), None)
+        require(person and value.resource in modules, 422, "invalid")
+        with db.begin() as c:
+            data = load("registry", c)
+            result = gov.create(data, person, value.resource, actor[0])
+            save(c, "registry", data)
+        finish(m["id"])
+        return result
+
+    @app.post(prefix + "/reviews/{review_id}", tags=["Governance"])
+    def resolve_review(
+        review_id: UUID, value: gov.Resolution, actor=Depends(session)
+    ) -> gov.Review:
+        """Manager closes another user's open review once. Revoke removes a scoped active grant, change refers a recommendation to policy management."""
+        m = check(actor, "review", key=str(review_id))
+        with db.begin() as c:
+            data = load("registry", c)
+            review = next(
+                (x for x in data.get("assessments", []) if x["id"] == str(review_id)),
+                None,
+            )
+            require(review, 404, "missing")
+            result = gov.resolve(data, review, value, actor[0], require)
+            save(c, "registry", data)
+        finish(m["id"])
+        return result
+
+    @app.post(prefix + "/findings", tags=["Audit"])
+    def record_finding(value: gov.Finding, actor=Depends(session)) -> gov.Report:
+        """Auditor records a finding against a recent decision. Preserves evidence and refers remediation without changing permissions."""
+        m = check(actor, "finding", key=str(value.decision))
+        evidence = next(
+            (
+                e
+                for e in remote("audit-service", "/history", "HISTORY")
+                if e["id"] == str(value.decision)
+            ),
+            None,
+        )
+        require(evidence, 404, "missing")
+        report = gov.Report(
+            **value.model_dump(), actor=actor[0], at=time.time(), evidence=evidence
+        )
+        with db.begin() as c:
+            data = load("registry", c)
+            data.setdefault("reports", []).append(report.model_dump(mode="json"))
+            save(c, "registry", data)
+        finish(m["id"])
+        return report

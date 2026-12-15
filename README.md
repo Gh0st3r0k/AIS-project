@@ -47,3 +47,9 @@ See [boundaries](docs/codex/ARCHITECTURE.md) and [checks](docs/codex/TESTS.md). 
 Stop with `docker compose down`. **Destructive reset** only after confirming that all local records, users and evidence can be discarded. Run `docker compose down -v` then repeat startup. Never reset on routine restarts.
 
 For builds behind a trusted TLS inspection proxy, set BUILD_CA_FILE to the local PEM CA bundle in .env and run `docker compose -f compose.yaml -f compose.ca.yaml up --build -d`. The bundle is mounted only during dependency installation.
+
+## Upgrading an existing realm from abc277d or 44f3ffe
+
+Add DIRECTORY_SECRET to the existing .env using a new random 48-character hex string. Keep the existing database credentials, port and project name. Fresh installations import the read-only directory client automatically. Existing installations require one maintenance window. Back up the database, make sure no other Keycloak process uses it, then from the repository root run `python infra/upgrade_directory.py` with Python 3 and Docker Compose available. It stops this local Keycloak server, provisions a temporary service account, adds the ais-directory client with view-users only, and removes the temporary client. Confirm the removal message before continuing. If interrupted after bootstrap, remove the named temporary client in the master realm before resuming. Never import over or delete the existing realm. Run the normal build command and verify Users as manager.
+
+Application data and QA are separate. Browser suites require disposable data and DEMO=true. Never run the outage scripts against a shared installation.

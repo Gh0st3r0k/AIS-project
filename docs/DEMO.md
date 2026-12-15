@@ -18,3 +18,9 @@ As manager create a cleaning task for the new room and assign it to housekeeping
 ## Policy editor
 
 Use the version history disclosure to edit an existing rule, or add a new rule to a draft. Validity uses local date/time converted to UTC seconds and an exclusive end. Compare versions using the selector above the history. Select rule inputs in the builder and use Save expectation on a draft. Saving another expectation for the same inputs replaces it. Submission and publication rerun these cases in OPA. Unmet expectations produce a conflict.
+
+## Scoped access review and audit report
+
+Open Users to confirm current IAM roles. In Access reviews as manager choose reception and Bookings and create a review. Expand its snapshot of candidate rules and grants. This list cannot predict access outside the evaluated context. Record a justification and choose Keep, Request policy change or Revoke. Revocation needs the number of a current approved grant in scope. Refresh the employee's request list. Change produces a referral without silently rewriting the policy.
+
+As auditor open Audit logs, filter the last 100 decisions by application, user, action, result or period. Inspect timeline steps and the historical rule version. Compare the decision to the operation outcome. Unknown means the final signal has not been recorded. Attach a finding with a recommendation and refer it to Policies or Access reviews. Open Audit reports to see the preserved evidence. Verify current permissions are unchanged.

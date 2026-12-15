@@ -114,6 +114,15 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "ais-directory",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "secret": "${DIRECTORY_SECRET}",
+      "protocol": "openid-connect"
     }
   ],
   "users": [
@@ -350,6 +359,16 @@
           "temporary": false
         }
       ]
+    },
+    {
+      "username": "service-account-ais-directory",
+      "enabled": true,
+      "serviceAccountClientId": "ais-directory",
+      "clientRoles": {
+        "realm-management": [
+          "view-users"
+        ]
+      }
     }
   ]
 }

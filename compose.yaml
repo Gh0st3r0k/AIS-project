@@ -41,6 +41,7 @@ services:
       KC_HTTP_RELATIVE_PATH: /auth
       KC_PROXY_HEADERS: xforwarded
       KC_HTTP_ACCESS_LOG_ENABLED: 'false'
+      DIRECTORY_SECRET: ${DIRECTORY_SECRET:?Generate a directory client secret in .env}
     healthcheck:
       test:
       - CMD
@@ -92,6 +93,7 @@ services:
       SHIFT: ${SHIFT:?Set SHIFT in .env}
       HISTORY: ${HISTORY:?Set HISTORY in .env}
       SNAPSHOT: ${SNAPSHOT:?Set SNAPSHOT in .env}
+      DIRECTORY_SECRET: ${DIRECTORY_SECRET:?Generate a directory client secret in .env}
     depends_on: *id001
     healthcheck:
       test:

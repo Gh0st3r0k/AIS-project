@@ -122,3 +122,24 @@ until|Valid until|Platné do|Действует до
 record|Record ID|ID záznamu|Код записи
 compare|Compare with|Porovnať s|Сравнить с
 expected|Save expectation|Uložiť očakávanie|Сохранить ожидание
+dashboard|Dashboard|Prehľad|Обзор
+reviews|Access reviews|Revízie prístupu|Ревизии доступа
+reports|Audit reports|Auditné správy|Отчёты аудита
+finding|Finding|Zistenie|Вывод аудитора
+recommendation|Recommendation|Odporúčanie|Рекомендация
+services|Service health|Stav služieb|Состояние сервисов
+catalog|Application catalog|Katalóg aplikácií|Каталог приложений
+subject|Account|Účet|Учётная запись
+users|Users|Používatelia|Пользователи
+keep|Keep|Ponechať|Сохранить права
+change|Request policy change|Požiadať o zmenu politiky|Запросить изменение политики
+caveat|Snapshot at review opening. Rules still depend on context and explicit denials.|Snímka pri otvorení revízie. Pravidlá závisia od kontextu a výslovných zákazov.|Снимок на момент открытия ревизии. Доступ зависит от контекста и явных запретов.
+auditor|Security auditor|Bezpečnostný audítor|Аудитор
+policy|Policy administrator|Správca politík|Администратор политик
+it|IT administrator|Správca IS|Администратор ИС
+governance|Governance|Správa prístupu|Управление доступом
+own|My requests|Moje žiadosti|Мои заявки
+all|All|Všetky|Все
+user|User|Používateľ|Пользователь
+app|Application|Aplikácia|Приложение
+result|Result|Výsledok|Результат

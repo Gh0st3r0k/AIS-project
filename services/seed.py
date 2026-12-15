@@ -46,7 +46,9 @@ bootstrap = []
 for role in roles:
     actions = ["request", "own"] if role in roles[:6] else []
     if role in ["policy", "manager", "auditor"]:
-        actions += ["registry", "events"]
+        actions += ["registry", "events", "governance"]
+    if role == "auditor":
+        actions += ["finding"]
     if role == "policy":
         actions += ["draft", "submit", "publish", "rollback", "simulate"]
     if role == "manager":

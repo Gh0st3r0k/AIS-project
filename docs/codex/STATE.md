@@ -17,3 +17,5 @@ Next:
 Checkpoint verification: pytest 8/8, Rego 6/6, live scenarios including expiry and Swagger passed. Inventory 22/22 off and 24/24 on. See TESTS for gaps. Identify checkpoint via git log -1.
 
 Stage 6 supersedes the fixed-row and append-only editor limitations above. Hotel uses up to 30 rows/module. Walk-ins lack IAM linkage. Reversible simulated statuses, shifts and reassignment are persisted. Draft editing, comparisons, dates, saved test probes and grant history exist. Next prioritize IAM and scoped review, then S4 reports. abc277d published to origin feature branch.
+
+Stage 7 supersedes review-note limitation. Directory client configured in live and clean QA realms. New governance.py handles scoped evidence and reports. Reviews cover candidate roles/rules and grants, not an inventory of actual task assignments. Staff delegation and explicit multi-role activation remain. Next implement migrations and durable outcomes, then UI/API quality and final checks.

@@ -15,3 +15,4 @@ Stage 5 partial. See TESTS for exact coverage. Rerun after changes.
 [ ] 8 Migrations, isolation, reliable outcomes and concurrency
 [ ] 9 Localization, documentation quality, branded login and browser evidence
 [ ] 10 Final acceptance and portability
+7 partial. Scoped IAM review and audit reports verified. Explicit role activation, delegation, full historical snapshot reconstruction and complete service inventory still open.

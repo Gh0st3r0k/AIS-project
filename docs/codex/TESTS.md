@@ -9,11 +9,11 @@ Run sh tests/coverage.sh in a running Compose project. Imports the application p
 | Service | DEMO=false | DEMO=true |
 |---|---|---|
 | hotel-api | 7/7 100% | 8/8 100% |
-| pap-service | 7/7 100% | 8/8 100% |
+| pap-service | 11/11 100% | 12/12 100% |
 | pip-service | 2/2 100% | 2/2 100% |
 | audit-service | 4/4 100% | 4/4 100% |
 | authorization-service | 3/3 100% | 3/3 100% |
-| Total | 23/23 100% | 25/25 100% |
+| Total | 27/27 100% | 29/29 100% |
 
 Counts measure route inclusion only. More specific response models, scope descriptions and per-operation examples outstanding.
 
@@ -33,3 +33,7 @@ Final python -m pytest -q tests passed 8/8 (seven browser checks and dictionary 
 
 ## Stage 6
 Linux Compose upgrade on ais-live, pytest 8 passed, one dependency warning. Route comparison 23/23 normal and 25/25 demo. Rego 8/8 including revocation and rule validity. Clean ais-qa6 (PORT=8081) tested with python tests/hotel_flow.py and python tests/policy_flow.py. Passed persisted creation, conflicting bookings, room occupancy, reassigned tasks, same-session shift denial, draft isolation, edit conflict, invalid interval and expected-result gate. The additional flows append data. Run fixed-count fixture tests first.
+
+## Stage 7
+Fresh ais-qa7, port 8082. python tests/governance_flow.py passed directory lookup, unauthorized denial, three review outcomes, blank justification rejection, duplicate closure rejection, scoped revocation and auditor-only referral with unchanged active version. sh tests/coverage.sh passed 27/27 and 29/29. python tests/swagger.py passed all five schemas and authenticated PAP execution. Existing realms upgraded using infra/upgrade_directory.py, temporary provisioning clients removed. QA migration initially failed due to script truncation, corrected and cleaned up.
+python tests/ui_flows.py passed S1 publish/restore, S2 request/approval, S3 keep and S4 report creation via Playwright. Reviewed 30 screenshots of five screens across light/dark and EN/SK/RU at 1200x820. Transient notice retained old locale after switch. No horizontal overflow observed.

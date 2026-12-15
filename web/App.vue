@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Governance from "./Governance.vue";
 import HotelRecords from "./HotelRecords.vue";
 import { ref, computed, reactive, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -50,7 +51,15 @@ const mine = Object.keys(preferences)
   .flatMap((r) => preferences[r]);
 const nav = admin
   ? inspect
-    ? ["policies", ...(manage ? ["requests"] : []), "events"]
+    ? [
+        "policies",
+        ...(manage ? ["requests"] : []),
+        "events",
+        "dashboard",
+        "users",
+        "reviews",
+        "reports",
+      ]
     : has("demo")
       ? ["demo"]
       : ["requests"]
@@ -164,12 +173,49 @@ async function run(task: () => Promise<void>) {
     busy.value = false;
   }
 }
+const info = ref<any>();
+const governancePages = ["dashboard", "users", "reviews", "reports"];
+const criteria = reactive({
+  user: "",
+  app: "",
+  action: "",
+  result: "",
+  from: "",
+  until: "",
+});
+const events = computed(() =>
+  filter(rows.value).filter(
+    (e) =>
+      ["app", "action", "result", "user"].every(
+        (k) =>
+          !criteria[k as keyof typeof criteria] ||
+          e[k] === criteria[k as keyof typeof criteria],
+      ) &&
+      (!criteria.from || e.timestamp * 1000 >= Date.parse(criteria.from)) &&
+      (!criteria.until || e.timestamp * 1000 < Date.parse(criteria.until)),
+  ),
+);
+const finding = reactive({ finding: "", recommendation: "", refer: "reviews" });
+function send(path: string, body: object) {
+  run(async () => {
+    await api(path, body);
+    finding.finding = "";
+    finding.recommendation = "";
+    notice.value = t("completed");
+    await load();
+  });
+}
 async function load() {
   rows.value = [];
   if (page.value === "denied") throw Error(t("denied"));
   if (!admin) rows.value = await api("records/" + page.value);
-  else if (page.value === "events") rows.value = await api("events");
-  else if (page.value === "requests" && !manage)
+  else if (governancePages.includes(page.value)) {
+    info.value = null;
+    info.value = await api("governance");
+  } else if (page.value === "events") {
+    data.value = await api("registry");
+    rows.value = await api("events");
+  } else if (page.value === "requests" && !manage)
     rows.value = await api("workflow");
   else if (page.value !== "demo") {
     data.value = await api("registry");
@@ -611,9 +657,42 @@ run(async () => {
           </p></template
         >
       </section>
+      <Governance
+        v-else-if="admin && governancePages.includes(page)"
+        :info="info"
+        :page="page"
+        :manage="manage"
+        @send="send"
+      />
       <section v-else-if="page === 'events'">
+        <div class="facts">
+          <div v-for="out in ['permit', 'deny', 'error', 'unknown']">
+            <small>{{ t(out) }}</small
+            ><b>{{
+              events.filter((e) =>
+                out === "unknown" ? !e.end : e.result === out,
+              ).length
+            }}</b>
+          </div>
+        </div>
+        <label v-for="k in ['user', 'app', 'action', 'result'] as const"
+          >{{ t(k) }}
+          <select v-model="criteria[k]">
+            <option value="">{{ t("all") }}</option>
+            <option v-for="v in [...new Set(rows.map((e) => e[k]))]" :value="v">
+              {{ k === "action" || k === "result" ? t(v) : v }}
+            </option>
+          </select></label
+        >
+        <label
+          >{{ t("from") }}<input type="datetime-local" v-model="criteria.from"
+        /></label>
+        <label
+          >{{ t("until")
+          }}<input type="datetime-local" v-model="criteria.until"
+        /></label>
         <input v-model="search" :placeholder="t('search')" />
-        <details v-for="e in filter(rows)">
+        <details v-for="e in events" :key="e.id">
           <summary>
             {{ date(e.timestamp) }} · {{ e.user }} · {{ e.resource }} ·
             {{ t(e.action) }} · <span :class="e.result">{{ t(e.result) }}</span>
@@ -639,6 +718,39 @@ run(async () => {
                     : value
             }}
           </p>
+          <details v-if="e.evidence.version">
+            <summary>{{ t("policies") }} · v{{ e.evidence.version }}</summary>
+            <p v-for="r in data.versions[e.evidence.version - 1]?.rules">
+              {{ r.key }} · {{ describe(r) }}
+            </p>
+          </details>
+          <form
+            v-if="has('auditor')"
+            @submit.prevent="send('findings', { ...finding, decision: e.id })"
+          >
+            <label
+              >{{ t("finding")
+              }}<input
+                required
+                minlength="4"
+                maxlength="400"
+                v-model="finding.finding"
+            /></label>
+            <label
+              >{{ t("recommendation")
+              }}<input
+                required
+                minlength="4"
+                maxlength="400"
+                v-model="finding.recommendation"
+            /></label>
+            <select v-model="finding.refer" :aria-label="t('action')">
+              <option v-for="v in ['policies', 'reviews']" :value="v">
+                {{ t(v) }}
+              </option>
+            </select>
+            <button>{{ t("save") }}</button>
+          </form>
         </details>
       </section>
       <HotelRecords

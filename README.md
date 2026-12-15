@@ -1,5 +1,9 @@
 # AIS Access and AIS Hotel
 
+**[Samostatný návod pre vyučujúceho – inštalácia, TC-01 až TC-10 a kontrolný zoznam](docs/DEMONSTRATION_SCENARIOS_SK.md)**
+
+[Руководство для владельца](docs/MANUAL_TESTING_RU.md)
+
 Local educational prototype in progress. See [status](docs/codex/STATE.md) before use. Synthetic data only. Requires Linux Docker Engine with Compose v2 or Docker Desktop with Linux containers. Tested on Linux only.
 
 ## First run
@@ -63,5 +67,7 @@ Run the following on an isolated Linux test project with a clean volume and /usr
 3. Run `python tests/scenarios.py` (interrupts OPA and audit) and `python tests/retry_flow.py` (simulated outcome transport failure).
 4. Run `python tests/ui_flows.py`, `python tests/governance_flow.py`, `python tests/policy_flow.py` and `python tests/hotel_flow.py` in order. These append fixtures, policy history and review evidence. The UI test writes screenshots under /tmp.
 5. On a disposable fresh demo project run `python tests/roles_flow.py` and `python tests/concurrency_flow.py`. Only on an isolated project with COMPOSE_PROJECT_NAME beginning with ais-qa run `python tests/iam_flow.py` separately. It stops Keycloak, provisions a temporary admin client, removes and restores the reception role, and deletes the temporary client. Never run this on a shared realm.
+
+6. In the same disposable ais-qa project run `python tests/publication_race.py` and `python tests/pagination_flow.py` last. These publish and restore a policy and add 31 rooms.
 
 Fresh realms import the AIS login theme and three locales. Keycloak skips imports when a realm already exists. Existing realm administrators must select ais and enable en, sk, ru in realm localization settings if the existing settings differ. See docs/codex/STATE.md for known functional limits.

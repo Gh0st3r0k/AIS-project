@@ -9,11 +9,11 @@ Run sh tests/coverage.sh in a running Compose project. Imports the application p
 | Service | DEMO=false | DEMO=true |
 |---|---|---|
 | hotel-api | 9/9 100% | 10/10 100% |
-| pap-service | 14/14 100% | 15/15 100% |
+| pap-service | 15/15 100% | 16/16 100% |
 | pip-service | 2/2 100% | 2/2 100% |
 | audit-service | 4/4 100% | 4/4 100% |
 | authorization-service | 3/3 100% | 3/3 100% |
-| Total | 32/32 100% | 34/34 100% |
+| Total | 33/33 100% | 35/35 100% |
 
 Counts measure route inclusion only. The checker separately validates permission metadata and examples against Pydantic contracts. Nested evidence and some command results still use open dictionaries.
 
@@ -48,7 +48,7 @@ On ais-qa7 the inventory checked all 27 normal and 29 demo operations including 
 Linux updated main instance pytest 15/15, including seven domain cases, seven browser cases and dictionary check across Vue files. One third-party deprecation warning. Repeated UI S1-S4, governance, policy and hotel scripts passed on the upgraded QA project with the new response schemas. Windows Docker Desktop was unavailable. No claim of platform verification outside Linux.
 Fresh ais-qa10 demo realm. python tests/roles_flow.py verified duty must activate a role, manager impersonation denied, switching to housekeeping removes booking access, and same-role coverage ends on revocation. Explicit Playwright contexts allow two tabs in one session. pytest 15/15, opa test 11/11, live Swagger Try it out and route inventory passed.
 
-## Current Linux verification matrix
+## Linux verification before stabilization
 
 Use the README test order and separate QA projects. The route inventory above supersedes historical counts.
 
@@ -65,3 +65,16 @@ Use the README test order and separate QA projects. The route inventory above su
 | Normal mode | Pass | Rebuilt ais-qa9 with DEMO=false DOCS=false. normal_flow.py verified localized login, real bookings, disabled controls and internal isolation. Both flags must be set explicitly if the local .env enables them. |
 | Portability and accessibility | Partial | Linux only. Windows and exhaustive accessibility and dynamic text checks remain unverified. |
 | Dependency failures and trace | Pass | scenarios.py on ais-qa10 returned 503 without mutation during OPA and audit outages. The error trace recorded the failed OPA step followed by the audit write and a null outcome. A subsequent permit had a completed outcome. Deny had a blocked outcome. SSO, expiry, revocation, publication and rollback passed. |
+
+## Final stabilization on ais-qa-accept
+
+Fresh isolated Linux project on localhost:8092 with the CA overlay. The owner project and volumes were not used for tests. The guide credential generator was run in a separate empty directory. Both Vue builds and type checks passed.
+
+| Check | Evidence |
+|---|---|
+| Baseline and sessions | normal_flow.py passed with DEMO and DOCS false. With both enabled, pytest 15/15 (one dependency warning), OPA 14/14. session_flow.py, roles_flow.py, retry_flow.py and iam_flow.py passed. Same-token access 200 → 403 → 200, temporary administrator removed. |
+| Publication while writing | publication_race.py paused the actual hotel command after its remote permit. PAP published v2. Room 101 remained at revision 5, v1 permit ended in conflict (409), v2 deny ended blocked (403). Verified both audit UUIDs and restored the original rules. concurrency_flow.py passed simultaneous draft and room writes. |
+| History and visibility | pagination_flow.py created 31 rooms and verified 25+6 distinct matches, browser paging, guest2 receiving only #102 with visible total 1, hidden search total 0 and size 101 rejected. Filtered an event beyond the first 100 and attached a finding by UUID. |
+| H1–H4 and S1–S4 | hotel_flow.py, policy_flow.py, governance_flow.py and ui_flows.py passed. An initial scenarios.py run encountered a still-valid grant from ui_flows.py. Added targeted cleanup to ui_flows.py and reran both in order. All four UI scenarios and subsequent outage, trace, SSO, expiry, revocation and rollback checks passed. |
+| Contracts | sh tests/coverage.sh passed current inventory above in both modes. swagger.py passed five schemas, rendering and authenticated hotel session and PAP registry. Browser Swagger guest GET stay/101 returned 200, stay/102 returned 403. Trace stages, evidence and outcomes now have dedicated schemas. |
+| Manuals | Chromium walkthroughs exercised profile, room, booking, simulated settlement, incident, policy expectation, publication and restoration, shift change, approval, revocation, delegation, review, trace, finding and Swagger. Captured and inspected 13 numbered screenshots. Audit at 375×800 passed EN/SK/RU × light/dark/system overflow checks and Tab focus. No Windows host, exhaustive WCAG audit or independent teacher assessment. |

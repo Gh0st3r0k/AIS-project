@@ -10,9 +10,10 @@ const props = defineProps<{
   canUpdate: boolean;
 }>();
 const emit = defineEmits<{
+  search: [];
   save: [key: string, body: object, method: string];
 }>();
-const query = ref("");
+const query = defineModel<string>("query");
 const editor = ref<any>();
 const fields: Record<string, string[]> = {
   profile: ["name", "email"],
@@ -54,13 +55,6 @@ function display(field: string, value: any) {
     return new Date(value + "T12:00:00").toLocaleDateString(locale.value);
   return value;
 }
-const shown = computed(() =>
-  props.rows.filter((row) =>
-    (JSON.stringify(row) + " " + t(row.status))
-      .toLowerCase()
-      .includes(query.value.toLowerCase()),
-  ),
-);
 const counts = computed(() =>
   Array.from(new Set(props.rows.map((r) => r.status))).map((status) => ({
     status,
@@ -80,6 +74,7 @@ function save() {
 }
 </script>
 <template>
+  <small v-if="counts.length">{{ t("onPage") }}</small>
   <div class="stats" v-if="counts.length">
     <section v-for="c in counts" :key="c.status">
       {{ t(c.status) }}<b>{{ c.total.toLocaleString(locale) }}</b>
@@ -87,12 +82,16 @@ function save() {
   </div>
   <section>
     <header>
-      <input
-        v-model="query"
-        type="search"
-        :aria-label="t('search')"
-        :placeholder="t('search')"
-      />
+      <form class="lookup" @submit.prevent="emit('search')">
+        <input
+          maxlength="128"
+          v-model="query"
+          type="search"
+          :aria-label="t('search')"
+          :placeholder="t('search')"
+        />
+        <button>{{ t("search") }}</button>
+      </form>
       <button class="primary" v-if="creatable" @click="openEditor()">
         ＋ {{ t("create") }}
       </button>
@@ -144,7 +143,7 @@ function save() {
         {{ t("close") }}
       </button>
     </form>
-    <article v-for="r in shown" :key="r.id">
+    <article v-for="r in rows" :key="r.id">
       <header>
         <h3>#{{ r.id }}　{{ r.owner }}</h3>
         <span
@@ -187,6 +186,6 @@ function save() {
         </button></template
       >
     </article>
-    <p v-if="!shown.length">{{ t("empty") }}</p>
+    <p v-if="!rows.length">{{ t("empty") }}</p>
   </section>
 </template>

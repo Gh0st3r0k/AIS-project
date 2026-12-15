@@ -6,6 +6,8 @@ from governance import Review, Report, Assignment, Scope
 
 
 class Facts(BaseModel):
+    rowRevision: int | None = None
+    owners: dict[str, str] | None = None
     owner: str
     shift: bool
     revision: int
@@ -19,6 +21,8 @@ class Attributes(BaseModel):
     resource: str
     id: str
     action: str
+    rowRevision: int | None = None
+    owners: dict[str, str] | None = None
     owner: str | None = None
     shift: bool | None = None
     revision: int | None = None
@@ -73,11 +77,40 @@ class Registry(BaseModel):
     reports: list[Report] = []
 
 
-class Snapshot(BaseModel):
+class Stamp(BaseModel):
+    stamp: str
+
+
+class Snapshot(Stamp):
     version: int
     hash: str
     rules: list[StoredRule]
     grants: list[Grant]
+
+
+class Stage(BaseModel):
+    name: str
+    at: float
+    ms: float | None = None
+    failed: bool | None = None
+
+
+class Evidence(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    version: int | None = None
+    hash: str | None = None
+    revision: int | None = None
+    rowRevision: int | None = None
+    reason: str | None = None
+    matched: list[str] | None = None
+    active: str | None = None
+    shift: bool | None = None
+    now: float | None = None
+
+
+class End(BaseModel):
+    at: float
+    outcome: Literal["completed", "blocked", "conflict"]
 
 
 class Trace(BaseModel):
@@ -87,10 +120,10 @@ class Trace(BaseModel):
     resource: str
     action: str
     result: Literal["permit", "deny", "error"]
-    stages: list[dict]
+    stages: list[Stage]
     timestamp: float
-    evidence: dict
-    end: dict | None
+    evidence: Evidence
+    end: End | None
 
 
 class WorkflowResult(BaseModel):
@@ -101,3 +134,8 @@ class WorkflowResult(BaseModel):
     simulation: bool | None = None
     passed: bool | None = None
     at: float | None = None
+
+
+class History(BaseModel):
+    items: list[Trace]
+    total: int

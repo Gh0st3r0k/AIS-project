@@ -137,7 +137,11 @@ const form = reactive({
 const edit = ref(false);
 const date = (n: number) => new Date(n * 1000).toLocaleString(locale.value);
 async function api(path: string, body?: object, method = "POST") {
-  await kc.updateToken(25);
+  try {
+    await kc.updateToken(25);
+  } catch {
+    throw Error(t("authError"));
+  }
   const response = await fetch(
     "/api/" + (admin ? "pap-service" : "hotel-api") + "/" + path,
     {
@@ -166,6 +170,8 @@ async function api(path: string, body?: object, method = "POST") {
                 : "unavailable",
           ),
     );
+  if (response.headers.has("X-Total-Count"))
+    total.value = Number(response.headers.get("X-Total-Count"));
   return response.json();
 }
 async function run(task: () => Promise<void>) {
@@ -175,7 +181,10 @@ async function run(task: () => Promise<void>) {
   try {
     await task();
   } catch (e) {
-    error.value = String(e instanceof Error ? e.message : e);
+    error.value =
+      e instanceof Error && !(e instanceof TypeError)
+        ? e.message
+        : t("unavailable");
   } finally {
     busy.value = false;
   }
@@ -187,21 +196,38 @@ const criteria = reactive({
   app: "",
   action: "",
   result: "",
+  outcome: "",
   from: "",
   until: "",
 });
-const events = computed(() =>
-  filter(rows.value).filter(
-    (e) =>
-      ["app", "action", "result", "user"].every(
-        (k) =>
-          !criteria[k as keyof typeof criteria] ||
-          e[k] === criteria[k as keyof typeof criteria],
-      ) &&
-      (!criteria.from || e.timestamp * 1000 >= Date.parse(criteria.from)) &&
-      (!criteria.until || e.timestamp * 1000 < Date.parse(criteria.until)),
-  ),
-);
+const events = rows;
+const total = ref(0),
+  position = ref(1),
+  size = 25;
+let applied = "";
+function applyFilters() {
+  const params = new URLSearchParams();
+  if (search.value.trim()) params.set("q", search.value.trim());
+  if (page.value === "events") {
+    for (const key of ["user", "action", "app", "result", "outcome"] as const) {
+      const value = criteria[key].trim();
+      if (value) params.set(key, value);
+    }
+    if (criteria.from)
+      params.set("since", String(Date.parse(criteria.from) / 1000));
+    params.set(
+      "until",
+      String((criteria.until ? Date.parse(criteria.until) : Date.now()) / 1000),
+    );
+  }
+  applied = params.toString();
+  position.value = 1;
+}
+function jump(n: number) {
+  if (n === 0) applyFilters();
+  else position.value = n;
+  run(load);
+}
 const finding = reactive({ finding: "", recommendation: "", refer: "reviews" });
 function send(path: string, body: object) {
   run(async () => {
@@ -214,13 +240,15 @@ function send(path: string, body: object) {
 }
 async function load() {
   rows.value = [];
+  total.value = 0;
+  const query = "?page=" + position.value + "&size=" + size + "&" + applied;
   if (page.value === "denied") throw Error(t("denied"));
-  if (!admin) rows.value = await api("records/" + page.value);
+  if (!admin) rows.value = await api("records/" + page.value + query);
   else if (governancePages.includes(page.value)) {
     info.value = null;
     info.value = await api(has("it") ? "services" : "governance");
   } else if (page.value === "events") {
-    rows.value = await api("events");
+    rows.value = await api("events" + query);
   } else if (page.value === "requests" && !manage)
     rows.value = await api("workflow");
   else if (page.value !== "demo") {
@@ -334,7 +362,9 @@ function navigate(name: string) {
   page.value = name;
   history.replaceState(null, "", import.meta.env.BASE_URL + name);
   search.value = "";
-  run(load);
+  for (const key of Object.keys(criteria) as (keyof typeof criteria)[])
+    criteria[key] = "";
+  jump(0);
 }
 function switchRole(role: string) {
   run(async () => {
@@ -362,6 +392,7 @@ run(async () => {
     return;
   }
   if (page.value === "demo" && !demoEnabled.value) throw Error(t("denied"));
+  applyFilters();
   await load();
 });
 </script>
@@ -433,8 +464,8 @@ run(async () => {
       </button>
     </header>
     <p role="alert" v-if="error">{{ error }}</p>
-    <p v-if="busy">{{ t("loading") }}</p>
-    <p v-if="notice">{{ notice }}</p>
+    <p role="status" v-if="busy">{{ t("loading") }}</p>
+    <p role="status" v-if="notice">{{ notice }}</p>
     <fieldset :disabled="busy">
       <section v-if="page === 'activate'">
         <button v-for="r in session.roles" @click="switchRole(r)">
@@ -705,6 +736,7 @@ run(async () => {
         @send="send"
       />
       <section v-else-if="page === 'events'">
+        <small>{{ t("onPage") }}</small>
         <div class="facts">
           <div v-for="out in ['permit', 'deny', 'error', 'unknown']">
             <small>{{ t(out) }}</small><b>{{
@@ -714,23 +746,78 @@ run(async () => {
             }}</b>
           </div>
         </div>
-        <label v-for="k in ['user', 'app', 'action', 'result'] as const"
-          >{{ t(k) }}
-          <select v-model="criteria[k]">
-            <option value="">{{ t("all") }}</option>
-            <option v-for="v in [...new Set(rows.map((e) => e[k]))]" :value="v">
-              {{ k === "action" || k === "result" ? t(v) : v }}
-            </option>
-          </select></label
-        >
-        <label
-          >{{ t("from") }}<input type="datetime-local" v-model="criteria.from"
-        /></label>
-        <label
-          >{{ t("until")
-          }}<input type="datetime-local" v-model="criteria.until"
-        /></label>
-        <input v-model="search" :placeholder="t('search')" />
+        <form @submit.prevent="jump(0)">
+          <label
+            >{{ t("user") }}<input v-model="criteria.user" maxlength="128"
+          /></label>
+          <label v-for="k in ['app', 'action', 'result', 'outcome'] as const"
+            >{{ t(k) }}
+            <select v-model="criteria[k]">
+              <option value="">{{ t("all") }}</option>
+              <option
+                v-for="v in k === 'app'
+                  ? ['admin', 'hotel']
+                  : k === 'result'
+                    ? ['permit', 'deny', 'error']
+                    : k === 'outcome'
+                      ? ['completed', 'blocked', 'conflict', 'unknown']
+                      : [
+                          'activate',
+                          'enter',
+                          'read',
+                          'update',
+                          'edit',
+                          'create',
+                          'request',
+                          'approve',
+                          'reject',
+                          'revoke',
+                          'draft',
+                          'submit',
+                          'publish',
+                          'rollback',
+                          'review',
+                          'simulate',
+                          'registry',
+                          'events',
+                          'own',
+                          'governance',
+                          'finding',
+                          'demo',
+                          'services',
+                        ]"
+                :value="v"
+              >
+                {{
+                  k === "app"
+                    ? v === "admin"
+                      ? "AIS Access"
+                      : "AIS Hotel"
+                    : v === "conflict"
+                      ? t("conflictStatus")
+                      : t(v)
+                }}
+              </option>
+            </select></label
+          >
+          <label
+            >{{ t("from")
+            }}<input type="datetime-local" v-model="criteria.from"
+          /></label>
+          <label
+            >{{ t("until")
+            }}<input type="datetime-local" v-model="criteria.until"
+          /></label>
+          <input
+            type="search"
+            v-model="search"
+            :aria-label="t('search')"
+            maxlength="128"
+            :placeholder="t('search')"
+          />
+          <button>{{ t("search") }}</button>
+        </form>
+        <p v-if="!busy && !error && !events.length">{{ t("empty") }}</p>
         <details v-for="e in events" :key="e.id">
           <summary>
             {{ date(e.timestamp) }} · {{ e.user }} · {{ e.resource }} ·
@@ -743,9 +830,17 @@ run(async () => {
               {{ s.ms != null ? s.ms + " ms" : "" }}
               {{ s.failed ? t("error") : "" }}
             </li>
-            <li>{{ t(e.end?.outcome || "unknown") }}</li>
+            <li>
+              {{
+                t(
+                  e.end?.outcome === "conflict"
+                    ? "conflictStatus"
+                    : e.end?.outcome || "unknown",
+                )
+              }}
+            </li>
           </ol>
-          <p v-for="(value, k) in e.evidence">
+          <p v-for="(value, k) in e.evidence" v-show="value != null">
             {{
               t(k === "reason" ? "basis" : k === "active" ? "role" : String(k))
             }}
@@ -810,8 +905,24 @@ run(async () => {
         :editable="actions.includes('edit')"
         :creatable="actions.includes('create')"
         :can-update="actions.includes('update')"
+        v-model:query="search"
+        @search="jump(0)"
         @save="saveRecord"
       />
+      <div
+        class="pager"
+        v-if="(!admin || page === 'events') && (total || position > 1)"
+      >
+        <button v-if="position > 1" @click="jump(position - 1)">
+          {{ t("previous") }}
+        </button>
+        <span aria-live="polite"
+          >{{ t("page") }} {{ position }} · {{ t("total") }} {{ total }}</span
+        >
+        <button v-if="position * size < total" @click="jump(position + 1)">
+          {{ t("nextPage") }}
+        </button>
+      </div>
     </fieldset>
   </main>
 </template>

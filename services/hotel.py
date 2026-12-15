@@ -141,7 +141,7 @@ def store(state, module, key, edit):
     creating = key == "new"
     if creating:
         ids = [int(r["id"]) for r in rows.values() if r["resource"] == module]
-        ensure(len(ids) < 30 and edit.revision == 0)
+        ensure(max(ids) < 999999 and edit.revision == 0)
         key = str(max(ids) + 1)
         initial = dict(
             booking="reserved",

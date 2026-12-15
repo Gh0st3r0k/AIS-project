@@ -67,6 +67,11 @@ with sync_playwright() as pw:
     click(h, "Request access")
     click(m, "Requests")
     click(m, "Approve")
+    # Close only this run’s grant so later off-shift checks start without a permit.
+    request = m.locator("article").filter(has_text=reason)
+    request.get_by_role("button", name="Revoke", exact=True).click()
+    m.locator("fieldset:enabled").wait_for()
+    assert "Revoked" in request.inner_text()
     print("S2 passed")
     click(m, "Access reviews")
     click(m, "Create")

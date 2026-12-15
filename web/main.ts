@@ -14,7 +14,9 @@ for (const row of words.trim().split("\n")) {
   if (values.length !== 3 || values.some((v) => !v)) throw Error(key);
   Object.keys(messages).forEach((lang, i) => (messages[lang][key] = values[i]));
 }
-const locale = localStorage.locale || "en";
+const locale = Object.hasOwn(messages, localStorage.locale)
+  ? localStorage.locale
+  : "en";
 const i18n = createI18n({ legacy: false, locale, messages });
 const base = import.meta.env.BASE_URL;
 const admin = base === "/admin/";
@@ -42,8 +44,22 @@ async function start() {
   const response = await fetch("/api/" + endpoint + "/session", {
     headers: { Authorization: "Bearer " + kc.token },
   });
-  if (!response.ok) throw Error();
+  if (!response.ok) throw Error(response.status === 401 ? "auth" : "service");
   const session = await response.json();
   createApp(App, { kc, admin, session }).use(i18n).mount("#app");
 }
-start().catch(() => (document.body.textContent = messages[locale].unavailable));
+start().catch((err) => {
+  document.documentElement.lang = locale;
+  const msg = document.createElement("p");
+  msg.setAttribute("role", "alert");
+  msg.textContent =
+    messages[locale][
+      err?.message === "service" || err instanceof TypeError
+        ? "unavailable"
+        : "authError"
+    ];
+  const retry = document.createElement("button");
+  retry.textContent = messages[locale].retry;
+  retry.onclick = () => location.replace(location.origin + base);
+  document.body.replaceChildren(msg, retry);
+});

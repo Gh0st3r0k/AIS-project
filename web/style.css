@@ -233,3 +233,12 @@ label {
 article h3 {margin:4px 0 8px;font-size:15px}
 form {padding:12px 0;border-bottom:1px solid var(--line)}
 form label {margin:6px;max-width:100%}
+.pager {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px}
+form.lookup {padding:0;border:0}
+fieldset, section, label, .facts > div {min-width:0}
+summary, article, h3 {overflow-wrap:anywhere}
+label, form.lookup {max-width:100%}
+@media (max-width:760px) {
+  input, select {max-width:calc(100% - 8px)}
+  button {white-space:normal;overflow-wrap:anywhere}
+}

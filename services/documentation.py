@@ -112,12 +112,12 @@ metadata = {
         ),
     ),
     "edit_record": (
-        "Hotel create on new, edit on numeric ID. Capacity 30 per module",
+        "Hotel create on new, edit on numeric ID. Requires the current revision when editing",
         dict(details=row["details"], revision=0),
         dict(row, id="103"),
     ),
     "listing": (
-        "Hotel read per record. Up to 30 rows, no hidden totals or pagination",
+        "Hotel read per record. OPA filters before search, count and pagination",
         None,
         [row],
     ),
@@ -129,10 +129,15 @@ metadata = {
     ),
     "facts": ("PIP domain reader", query, facts),
     "shift": ("PAP demo control credential", None, ok),
+    "policy_stamp": (
+        "Hotel integration credential, internal only",
+        None,
+        dict(stamp=digest),
+    ),
     "snapshot": (
         "Orchestrator snapshot reader",
         None,
-        dict(version=1, hash=digest, rules=[stored], grants=[]),
+        dict(stamp=digest, version=1, hash=digest, rules=[stored], grants=[]),
     ),
     "registry": (
         "Control registry for policy, manager or auditor",
@@ -145,7 +150,7 @@ metadata = {
         ),
     ),
     "events": (
-        "Control events for policy, manager or auditor. Latest 100 only, null end means unknown",
+        "Control events for policy, manager or auditor. All stored decisions, null end means unknown",
         None,
         [trace],
     ),
@@ -212,7 +217,7 @@ metadata = {
         outcome,
         ok,
     ),
-    "history": ("PAP audit reader", None, [trace]),
+    "history": ("PAP audit reader", None, dict(total=1, items=[trace])),
 }
 
 
@@ -242,6 +247,13 @@ def document(app, service):
             "description": "Successful operation",
             "content": {"application/json": {"example": response}},
         }
+        if r.name in ("listing", "events"):
+            r.responses[200]["headers"] = {
+                "X-Total-Count": {
+                    "description": "Authorized matches before pagination",
+                    "schema": {"type": "integer", "minimum": 0},
+                }
+            }
         if body is not None:
             r.openapi_extra["requestBody"] = {
                 "content": {"application/json": {"example": body}}

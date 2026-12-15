@@ -149,3 +149,14 @@ control|Administration|Administrácia|Администрирование
 hotel-session|Hotel session|Hotelová relácia|Сеанс отеля
 selfRole|Assigned role only|Iba pridelená rola|Только назначенная роль
 notOwner|Not the booking owner|Nie je vlastníkom rezervácie|Не владелец бронирования
+page|Page|Strana|Страница
+total|Total matches|Počet výsledkov|Всего найдено
+onPage|On this page|Na tejto strane|На этой странице
+previous|Previous|Predchádzajúca|Назад
+nextPage|Next|Ďalšia|Далее
+collection|Record list|Zoznam záznamov|Список записей
+rowRevision|Record revision|Revízia záznamu|Версия записи
+outcome|Operation outcome|Výsledok operácie|Итог операции
+conflictStatus|Conflict|Konflikt|Конфликт
+authError|Sign-in failed or session expired|Prihlásenie zlyhalo alebo relácia vypršala|Не удалось войти или срок действия сеанса истёк
+retry|Try again|Skúsiť znova|Повторить

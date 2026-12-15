@@ -79,3 +79,10 @@ hints contains [g.resource, g.action] if {
 # Missing ownership evidence must never unlock another guest's stay.
 condition("notOwner") if { not condition_owner }
 condition_owner if { input.owner == input.user; input.owner != "" }
+
+# One trusted ownership snapshot, same allow predicate as a direct read per ID.
+visible contains id if {
+ some id, owner in input.owners
+ allow with input.id as id with input.owner as owner
+}
+listing := {"decision": count(visible) > 0, "visible": visible, "reason": "collection", "matched": []}

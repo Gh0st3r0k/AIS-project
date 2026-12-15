@@ -1,6 +1,9 @@
 import os, json, time, uuid, secrets, hashlib
 from typing import Literal
 import httpx, jwt
+from typing import Annotated
+from fastapi import Query, Response
+from urllib.parse import urlencode
 from fastapi import FastAPI, Depends, HTTPException, Header
 from fastapi.security import HTTPBearer, APIKeyHeader
 from fastapi.responses import HTMLResponse
@@ -224,6 +227,23 @@ class Decision(Model):
     context: dict
 
 
+class Page(Model):
+    page: int = Field(default=1, ge=1, le=100000000)
+    size: int = Field(default=25, ge=1, le=100)
+    q: str = Field(default="", max_length=128)
+
+
+class Filters(Page):
+    user: str = Field(default="", max_length=128)
+    app: Literal["", "admin", "hotel"] = ""
+    action: str = Field(default="", max_length=64)
+    result: Literal["", "permit", "deny", "error"] = ""
+    outcome: Literal["", "completed", "blocked", "conflict", "unknown"] = ""
+    since: float = Field(default=0, ge=0, allow_inf_nan=False)
+    until: float = Field(default=253402300800, ge=0, allow_inf_nan=False)
+    decision: uuid.UUID | None = None
+
+
 class Event(Model):
     id: str
     user: str
@@ -275,17 +295,41 @@ if service == "audit-service":
         return Status()
 
     @app.get("/history", dependencies=[scope("HISTORY")], tags=["Internal audit"])
-    def history() -> list[contracts.Trace]:
-        """Return latest 100 decisions and known operation results to PAP."""
+    def history(filters: Annotated[Filters, Query()]) -> contracts.History:
+        """Filter all stored decisions, including unknown outcomes. Newest first with ID tie-breaker. Bounds use inclusive since and exclusive until."""
+        params = filters.model_dump(mode="json")
+        params["skip"] = (filters.page - 1) * filters.size
+        clauses = [
+            "a.id not like 'end-%'",
+            "cast(a.body->>'timestamp' as float) >= :since",
+            "cast(a.body->>'timestamp' as float) < :until",
+        ]
+        for field in ("user", "app", "action", "result"):
+            if params[field]:
+                clauses.append(f"a.body->>'{field}' = :{field}")
+        if filters.decision:
+            clauses.append("a.id = :decision")
+        if filters.outcome:
+            clauses.append("coalesce(b.body->>'outcome','unknown') = :outcome")
+        if filters.q:
+            clauses.append(
+                "strpos(lower(cast(a.body as text) || coalesce(cast(b.body as text), '')), lower(:q)) > 0"
+            )
+        # Count and page share a single PostgreSQL statement snapshot, even for empty pages.
+        query = text(
+            """with matches as (
+            select a.id, a.body, b.body as ending
+            from documents a left join documents b on b.id='end-'||a.id where """
+            + " and ".join(clauses)
+            + """
+        ), selected as (
+            select * from matches order by cast(body->>'timestamp' as float) desc,id desc limit :size offset :skip
+        ) select (select count(*) from matches), body, ending from (select 1) anchor left join selected on true
+          order by cast(body->>'timestamp' as float) desc,id desc"""
+        )
         with db.connect() as c:
-            return [
-                dict(a, end=b)
-                for a, b in c.execute(
-                    text("""select a.body,b.body from documents a
-              left join documents b on b.id='end-'||a.id where a.id not like 'end-%'
-              order by (a.body->>'timestamp')::float desc limit 100""")
-                )
-            ]
+            rows = c.execute(query, params).all()
+        return dict(total=rows[0][0], items=[dict(a, end=b) for _, a, b in rows if a])
 
 
 if service == "pip-service":
@@ -374,16 +418,22 @@ if service == "authorization-service":
                         {
                             k: v
                             for k, v in facts.items()
-                            if k in ["shift", "revision", "now", "active"]
+                            if k
+                            in ["shift", "revision", "rowRevision", "now", "active"]
                         }
                     )
                 elif name == "pap":
-                    snapshot = remote("pap-service", "/snapshot", "SNAPSHOT")
+                    snapshot = remote(
+                        "pap-service", "/snapshot?at=" + str(facts["now"]), "SNAPSHOT"
+                    )
                     evidence.update(version=snapshot["version"], hash=snapshot["hash"])
                 else:
+                    batch = q.resource.id == "collection" and q.action.name == "read"
+                    if batch:
+                        require(isinstance(facts.get("owners"), dict), 503)
                     answer = remote(
                         "pdp-opa:8181",
-                        "/v1/data/ais/result",
+                        "/v1/data/ais/listing" if batch else "/v1/data/ais/result",
                         data={"input": dict(**facts, **snapshot)},
                     )["result"]
                     require(type(answer["decision"]) is bool, 503)
@@ -412,6 +462,8 @@ if service == "authorization-service":
             context={
                 "id": did,
                 "revision": evidence.get("revision"),
+                "stamp": snapshot["stamp"],
+                "visible": answer.get("visible", []) if batch else [],
                 "hints": answer.get("hints", []) if q.action.name == "enter" else [],
             },
         )
@@ -570,6 +622,17 @@ if service == "hotel-api":
     def facts(q: Evaluation) -> contracts.Facts:
         """Read assignment, shift and optimistic concurrency stamp."""
         state = load("hotel")
+        if q.action.name == "read" and q.resource.id == "collection":
+            return dict(
+                owner="",
+                owners={
+                    r["id"]: r["owner"]
+                    for r in state["rows"].values()
+                    if r["resource"] == q.resource.type
+                },
+                shift=q.subject.id not in state["off"],
+                revision=state["revision"],
+            )
         row = (
             {"owner": ""}
             if q.action.name == "create"
@@ -577,11 +640,20 @@ if service == "hotel-api":
         )
         return dict(
             owner=row["owner"],
+            rowRevision=row.get("revision"),
             shift=q.subject.id not in state["off"],
             revision=state["revision"],
         )
 
     Row = domain.Record
+
+    def guard(meta):
+        # Last remote check while the hotel revision is locked, before local persistence.
+        require(
+            remote("pap-service", "/stamp", "SHIFT").get("stamp") == meta["stamp"],
+            409,
+            "conflict",
+        )
 
     def existing(module, key):
         require(
@@ -606,6 +678,7 @@ if service == "hotel-api":
                 state = load("hotel", c)
                 require(meta["revision"] == state["revision"], 409, "conflict")
                 result = domain.store(state, module, key, value)
+                guard(meta)
                 save(c, "hotel", state)
                 enqueue(c, meta["id"])
         except HTTPException:
@@ -615,19 +688,33 @@ if service == "hotel-api":
         return result
 
     @app.get(prefix + "/records/{module}", tags=["Hotel"])
-    def listing(module: str, actor=Depends(session)) -> list[Row]:
-        """List only individually permitted records in the bounded fixture."""
+    def listing(
+        module: str,
+        filters: Annotated[Page, Query()],
+        response: Response,
+        actor=Depends(session),
+    ) -> list[Row]:
+        """OPA evaluates each ID in one collection decision. Search and page only visible rows in ascending ID order. X-Total-Count excludes hidden records."""
         require(module in modules, 404, "missing")
-        state = load("hotel")
+        meta = check(actor, "read", module, "collection", True)
         visible = []
-        for row in state["rows"].values():
-            if row["resource"] == module:
-                m = check(actor, "read", module, row["id"], True)
-                if m:
-                    require(m["revision"] == state["revision"], 409, "conflict")
+        if meta:
+            state = load("hotel")
+            if meta["revision"] != state["revision"]:
+                finish(meta["id"], "conflict")
+                raise HTTPException(409, "conflict")
+            for key in sorted(meta["visible"], key=int):
+                row = state["rows"][module + key]
+                if (
+                    not filters.q
+                    or filters.q.casefold()
+                    in json.dumps(row, ensure_ascii=False).casefold()
+                ):
                     visible.append(row)
-                    finish(m["id"])
-        return visible
+            finish(meta["id"])
+        response.headers["X-Total-Count"] = str(len(visible))
+        start = (filters.page - 1) * filters.size
+        return visible[start : start + filters.size]
 
     @app.get(prefix + "/records/{module}/{key}", tags=["Hotel"])
     def detail(module: str, key: str, actor=Depends(session)) -> Row:
@@ -668,6 +755,7 @@ if service == "hotel-api":
                 raise HTTPException(409, "conflict")
             try:
                 domain.change_status(state, row, value.status)
+                guard(m)
             except HTTPException:
                 finish(m["id"], "conflict")
                 raise
@@ -706,13 +794,33 @@ if service == "pap-service":
             True,
         )
 
+    def stamp(data, now):
+        version = data["active"]
+        rules = data["versions"][version - 1]["rules"]
+        valid = [
+            r["key"]
+            for r in rules
+            if r.get("validFrom", 0) <= now < r.get("validUntil", 253402300800)
+        ]
+        grants = [
+            (i, g["status"])
+            for i, g in enumerate(data["grants"])
+            if g["start"] <= now < g["end"]
+        ]
+        return hashlib.sha256(json.dumps([version, valid, grants]).encode()).hexdigest()
+
+    @app.get("/stamp", dependencies=[scope("SHIFT")], tags=["Internal policy"])
+    def policy_stamp() -> contracts.Stamp:
+        """Check active policy and time-dependent grant state without exposing rules or identities."""
+        return dict(stamp=stamp(load("registry"), time.time()))
+
     @app.get(
         "/snapshot",
         response_model_exclude_none=True,
         dependencies=[scope("SNAPSHOT")],
         tags=["Internal policy"],
     )
-    def snapshot() -> contracts.Snapshot:
+    def snapshot(at: float | None = None) -> contracts.Snapshot:
         """Read a single committed version with current scoped grants."""
         data = load("registry")
         selected = (
@@ -725,6 +833,7 @@ if service == "pap-service":
             save(c, "bundle-" + digest, {"rules": selected}, True)
         return dict(
             version=data["active"],
+            stamp=stamp(data, at if at is not None else time.time()),
             rules=selected,
             hash=digest,
             grants=[
@@ -758,12 +867,20 @@ if service == "pap-service":
         return data
 
     @app.get(prefix + "/events", tags=["Audit"])
-    def events(actor=Depends(session)) -> list[contracts.Trace]:
-        """Inspect most recent decisions with evidence and outcomes."""
+    def events(
+        filters: Annotated[Filters, Query()], response: Response, actor=Depends(session)
+    ) -> list[contracts.Trace]:
+        """Search the entire stored history. Exact filters combine with literal substring q, inclusive since and exclusive until. X-Total-Count counts all matches. A null end means unknown."""
         m = check(actor, "events")
-        data = remote("audit-service", "/history", "HISTORY")
+        data = remote(
+            "audit-service",
+            "/history?"
+            + urlencode(filters.model_dump(exclude_none=True, exclude_defaults=True)),
+            "HISTORY",
+        )
+        response.headers["X-Total-Count"] = str(data["total"])
         finish(m["id"])
-        return data
+        return data["items"]
 
     @app.get(prefix + "/workflow", response_model_exclude_none=True, tags=["Requests"])
     def own(actor=Depends(session)) -> list[contracts.Request]:
@@ -1154,16 +1271,12 @@ if service == "pap-service":
 
     @app.post(prefix + "/findings", tags=["Audit"])
     def record_finding(value: gov.Finding, actor=Depends(session)) -> gov.Report:
-        """Auditor records a finding against a recent decision. Preserves evidence and refers remediation without changing permissions."""
+        """Auditor records a finding against a stored decision. Preserves evidence and refers remediation without changing permissions."""
         m = check(actor, "finding", key=str(value.decision))
-        evidence = next(
-            (
-                e
-                for e in remote("audit-service", "/history", "HISTORY")
-                if e["id"] == str(value.decision)
-            ),
-            None,
-        )
+        items = remote(
+            "audit-service", "/history?decision=" + str(value.decision), "HISTORY"
+        )["items"]
+        evidence = items[0] if items else None
         require(evidence, 404, "missing")
         report = gov.Report(
             **value.model_dump(), actor=actor[0], at=time.time(), evidence=evidence

@@ -49,3 +49,11 @@ test_portal_ownership if {
  not result.decision with input as portal with input.owner as "b"
  result.decision with input as portal with input.owner as "a"
 }
+
+test_visible_before_pagination if {
+ assigned := object.union(rule,{"condition":"assigned"})
+ scope := object.union(base,{"owners":{"101":"b","102":"a","103":"b"},"rules":[assigned]})
+ data.ais.listing.visible == {"102"} with input as scope
+ deny := object.union(assigned,{"effect":"deny","key":"D"})
+ count(data.ais.listing.visible)==0 with input as scope with input.rules as [assigned,deny] with input.grants as [object.union(grant,{"id":"102"})]
+}

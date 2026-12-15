@@ -19,3 +19,5 @@ The 30-record cap is removed. OPA evaluates a module ownership map once per list
 Hotel writes compare the evaluated policy and grant stamp under the hotel lock before persistence. No atomic transaction spans PAP, IAM and hotel. See ARCHITECTURE and TESTS. New walk-in profiles have no automatic Keycloak account. Existing realms preserve their accounts and settings. Windows and exhaustive accessibility, dynamic localization and documentation quality review remain unverified.
 
 Verified application and guide commit on main: 5042cd6165693e704acc8b22828a20a9b0b1d72a. Independent teacher snapshot: 1d2142e47f939a5cea25c8d44fb7355379c0018a. Resolve the release metadata commit with `git log -1 --format=%H -- docs/codex/STATE.md`.
+
+Teacher revision supersedes the initial distribution guide. TC-01–TC-10 in the Slovak manual now test dynamic authorization. The owner guide retains its operational walkthrough. Runtime code and deployment files are unchanged.

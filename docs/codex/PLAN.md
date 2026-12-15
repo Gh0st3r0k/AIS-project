@@ -17,3 +17,5 @@ Stages 0–5 established the EA mapping, Compose deployment, shared login, autho
 - [x] Remove the 30-row and recent-100 limits. Verify visible counts, paging and historical referrals on isolated data.
 - [x] Check UI flows, Swagger examples, scoped sessions, clean Linux startup, Slovak and Russian walkthroughs and real screenshots.
 - [ ] Independent teacher and owner sign-off. Windows and comprehensive accessibility testing remain outstanding.
+
+- [x] Refocus the Slovak teacher tests on access changes, with exact accounts, controls, before/after checks, restoration and an empty assessment table.

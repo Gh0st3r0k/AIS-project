@@ -70,6 +70,10 @@ const page = ref(nav[0] || "denied"),
   error = ref(""),
   busy = ref(false),
   notice = ref("");
+watch(locale, () => {
+  notice.value = "";
+  error.value = "";
+});
 const data = ref<any>({ versions: [], grants: [] }),
   rows = ref<any[]>([]);
 const current = computed(() => data.value.versions[data.value.active - 1]);
@@ -144,7 +148,8 @@ async function api(path: string, body?: object, method = "POST") {
     },
   );
   if (response.status === 401) {
-    await kc.login();
+    sessionStorage.setItem(import.meta.env.BASE_URL, page.value);
+    await kc.login({ redirectUri: locationOrigin() });
     return;
   }
   if (!response.ok)
@@ -326,6 +331,7 @@ function navigate(name: string) {
   rule.action = "read";
   rule.resource = "booking";
   page.value = name;
+  history.replaceState(null, "", import.meta.env.BASE_URL + name);
   search.value = "";
   run(load);
 }
@@ -336,6 +342,13 @@ function next(s: string) {
   return s === "draft" ? "submit" : s === "approved" ? "publish" : "rollback";
 }
 run(async () => {
+  const base = import.meta.env.BASE_URL;
+  const destination = sessionStorage.getItem(base);
+  sessionStorage.removeItem(base);
+  if (destination)
+    page.value = nav.includes(destination) ? destination : "denied";
+  if (page.value !== "denied")
+    history.replaceState(null, "", base + page.value);
   demoEnabled.value = (await api("session")).demo;
   if (page.value === "demo" && !demoEnabled.value) throw Error(t("denied"));
   await load();
@@ -667,8 +680,7 @@ run(async () => {
       <section v-else-if="page === 'events'">
         <div class="facts">
           <div v-for="out in ['permit', 'deny', 'error', 'unknown']">
-            <small>{{ t(out) }}</small
-            ><b>{{
+            <small>{{ t(out) }}</small><b>{{
               events.filter((e) =>
                 out === "unknown" ? !e.end : e.result === out,
               ).length

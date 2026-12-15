@@ -20,6 +20,8 @@ services:
       - localhost
       interval: 3s
       retries: 25
+    networks:
+    - data
   keycloak:
     image: quay.io/keycloak/keycloak:26.3.5
     depends_on: &id001
@@ -52,6 +54,9 @@ services:
       interval: 5s
       timeout: 4s
       retries: 36
+    networks:
+    - data
+    - iam
   pdp-opa:
     image: openpolicyagent/opa:1.10.1
     command:
@@ -61,6 +66,8 @@ services:
     - /rules
     volumes:
     - ./policies:/rules:ro
+    networks:
+    - engine
   hotel-api:
     build: ./services
     environment:
@@ -81,6 +88,10 @@ services:
       - import urllib.request;urllib.request.urlopen('http://localhost:8000/health')
       interval: 10s
       retries: 10
+    networks:
+    - data
+    - iam
+    - apis
   pap-service:
     build: ./services
     environment:
@@ -103,6 +114,11 @@ services:
       - import urllib.request;urllib.request.urlopen('http://localhost:8000/health')
       interval: 10s
       retries: 10
+    networks:
+    - data
+    - iam
+    - engine
+    - apis
   authorization-service:
     build: ./services
     environment:
@@ -124,6 +140,9 @@ services:
       - import urllib.request;urllib.request.urlopen('http://localhost:8000/health')
       interval: 10s
       retries: 10
+    networks:
+    - engine
+    - apis
   pip-service:
     build: ./services
     environment:
@@ -142,6 +161,9 @@ services:
       - import urllib.request;urllib.request.urlopen('http://localhost:8000/health')
       interval: 10s
       retries: 10
+    networks:
+    - iam
+    - apis
   audit-service:
     build: ./services
     environment:
@@ -161,16 +183,23 @@ services:
       - import urllib.request;urllib.request.urlopen('http://localhost:8000/health')
       interval: 10s
       retries: 10
+    networks:
+    - data
+    - apis
   hotel-web:
     build:
       context: ./web
       args:
         APP: hotel
+    networks:
+    - edge
   admin-web:
     build:
       context: ./web
       args:
         APP: admin
+    networks:
+    - edge
   gateway:
     image: nginx:1.28-alpine
     ports:
@@ -198,5 +227,20 @@ services:
         condition: service_started
     volumes:
     - ./infra/gateway.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+    - edge
+    - iam
+    - apis
 volumes:
   aisdata: {}
+networks:
+  edge:
+    internal: false
+  data:
+    internal: true
+  iam:
+    internal: true
+  engine:
+    internal: true
+  apis:
+    internal: true

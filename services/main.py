@@ -6,6 +6,7 @@ from fastapi.security import HTTPBearer, APIKeyHeader
 from fastapi.responses import HTMLResponse
 from fastapi.openapi.docs import get_swagger_ui_html
 from pydantic import model_validator, BaseModel, ConfigDict, Field
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy import create_engine, text
 import hotel as domain
 from seed import extensions, modules, roles, records, rules, bootstrap
@@ -130,12 +131,9 @@ def identity(token, audience):
 
 if "DATABASE_URL" in env:
     db = create_engine(env["DATABASE_URL"], pool_pre_ping=True, hide_parameters=True)
-    with db.begin() as conn:
-        conn.execute(
-            text(
-                "CREATE TABLE IF NOT EXISTS documents (id text primary key, body jsonb not null)"
-            )
-        )
+    from persistence import migrate, enqueue, register_retry
+
+    migrate(db)
 
     def save(conn, key, body, initial=False):
         suffix = "nothing" if initial else "update set body=excluded.body"
@@ -156,6 +154,13 @@ if "DATABASE_URL" in env:
         ).scalar()
         require(row is not None, 404, "missing")
         return row
+
+
+@app.exception_handler(SQLAlchemyError)
+async def database_unavailable(request, exc):
+    from fastapi.responses import JSONResponse
+
+    return JSONResponse(status_code=503, content={"detail": "unavailable"})
 
 
 class Model(BaseModel):
@@ -245,7 +250,18 @@ if service == "audit-service":
     @app.post("/outcome", dependencies=[scope("AUDIT")], tags=["Internal audit"])
     def outcome(value: Outcome) -> Status:
         """Append correlated PEP outcome once."""
-        return append("end-" + value.id, dict(outcome=value.outcome, at=time.time()))
+        with db.begin() as conn:
+            decision = load(value.id, conn)
+            require(decision.get("id") == value.id, 404, "missing")
+            key = "end-" + value.id
+            old = conn.execute(
+                text("select body from documents where id=:k"), {"k": key}
+            ).scalar()
+            if old:
+                require(old["outcome"] == value.outcome, 409, "conflict")
+            else:
+                save(conn, key, dict(outcome=value.outcome, at=time.time()), True)
+        return Status()
 
     @app.get("/history", dependencies=[scope("HISTORY")], tags=["Internal audit"])
     def history() -> list[dict]:
@@ -405,8 +421,15 @@ if service in ("hotel-api", "pap-service"):
                 credential,
                 dict(id=did, outcome=outcome),
             )
-        except HTTPException:
+            if outcome == "completed":
+                with db.begin() as c:
+                    c.execute(
+                        text("delete from pending_outcomes where id=:id"), {"id": did}
+                    )
+        except (HTTPException, SQLAlchemyError):
             print("AUDIT OUTCOME MISSING", did, flush=True)
+
+    register_retry(app, db, finish)
 
     def check(actor, action, resource="control", key="registry", filtering=False):
         user, token = actor
@@ -476,6 +499,7 @@ if service == "hotel-api":
                 require(meta["revision"] == state["revision"], 409, "conflict")
                 result = domain.store(state, module, key, value)
                 save(c, "hotel", state)
+                enqueue(c, meta["id"])
         except HTTPException:
             finish(meta["id"], "conflict")
             raise
@@ -540,6 +564,7 @@ if service == "hotel-api":
                 finish(m["id"], "conflict")
                 raise
             save(c, "hotel", state)
+            enqueue(c, m["id"])
         finish(m["id"])
         return Status()
 
@@ -903,6 +928,7 @@ if service == "pap-service":
                 else:
                     raise HTTPException(409, "conflict")
             save(c, "registry", data)
+            enqueue(c, m["id"])
         finish(m["id"])
         return result
 
@@ -951,6 +977,7 @@ if service == "pap-service":
             data = load("registry", c)
             result = gov.create(data, person, value.resource, actor[0])
             save(c, "registry", data)
+            enqueue(c, m["id"])
         finish(m["id"])
         return result
 
@@ -969,6 +996,7 @@ if service == "pap-service":
             require(review, 404, "missing")
             result = gov.resolve(data, review, value, actor[0], require)
             save(c, "registry", data)
+            enqueue(c, m["id"])
         finish(m["id"])
         return result
 
@@ -992,5 +1020,6 @@ if service == "pap-service":
             data = load("registry", c)
             data.setdefault("reports", []).append(report.model_dump(mode="json"))
             save(c, "registry", data)
+            enqueue(c, m["id"])
         finish(m["id"])
         return report

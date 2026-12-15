@@ -24,6 +24,8 @@ const kc = new Keycloak({
   realm: "ais",
   clientId: admin ? "admin" : "hotel",
 });
+const section = location.pathname.slice(base.length).replace(/\/$/, "");
+if (/^[a-z]{2,20}$/.test(section)) sessionStorage.setItem(base, section);
 async function start() {
   await kc.init({
     onLoad: "login-required",
@@ -32,6 +34,10 @@ async function start() {
     checkLoginIframe: false,
     locale,
   });
+  kc.onTokenExpired = () =>
+    void kc
+      .updateToken(30)
+      .catch(() => kc.login({ redirectUri: location.origin + base }));
   createApp(App, { kc, admin }).use(i18n).mount("#app");
 }
 start().catch(() => (document.body.textContent = messages[locale].unavailable));
